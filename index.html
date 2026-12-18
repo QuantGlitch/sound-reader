@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soundtrack reader prototype</title>
+<meta name="claude:search" content="A prototype e-book reader that plays sound effects, ambience and music in time with where you are reading. A short story is tagged with sound cues such as rain, a galloping horse and a tense score; your position comes from a reading pace, a tap, or front-camera eye tracking. Dark night-reading page with a dock of playback controls, like an audiobook soundtrack for printed text.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,300;7..72,400;7..72,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#11141d);--ink:light-dark(#1d2130,#e9e6df);--mute:light-dark(#5d6273,#9a9cab);
+ --line:light-dark(#e4e5ec,#262a38);--panel:light-dark(#f3f4f8,#191d29);
+ --acc:light-dark(#4655e8,#94a0ff);--hl:light-dark(#e8ebff,#232a4a);
+ --amb:#1f9e9a;--mus:#b04bd6;--sfx:#e0812b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit}
+button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.on{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;border-bottom:1px solid var(--line)}
+header b{font-weight:600}
+header span{color:var(--mute);font-size:14px}
+main{max-width:680px;margin:0 auto;padding:40px 22px 260px}
+h1{font:300 clamp(34px,7vw,50px)/1.05 Literata,Georgia,serif;margin:8px 0 10px}
+.byline{color:var(--mute);font-size:14px;margin:0 0 36px}
+#book p{font:400 19px/1.75 Literata,Georgia,serif;margin:0 0 1.1em}
+.s{border-radius:4px;transition:background .4s;cursor:pointer;padding:1px 0}
+.s.cur{background:var(--hl)}
+.tag{display:none;font:600 11px/1 Inter,sans-serif;padding:3px 6px;border-radius:9px;color:#fff;margin:0 4px;vertical-align:3px;white-space:nowrap}
+.tags .tag{display:inline-block}
+.tag.ambience{background:var(--amb)}.tag.music{background:var(--mus)}.tag.effect{background:var(--sfx)}
+#dock{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom));z-index:5}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:900px;margin:0 auto}
+.seg{display:flex;border:1px solid var(--line);border-radius:22px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent}
+.seg button.on{background:var(--acc);color:var(--bg)}
+label.w{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+input[type=range]{width:120px;accent-color:var(--acc)}
+#playing{margin-top:10px;min-height:28px;font-size:13px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:14px;background:var(--bg);border:1px solid var(--line);margin:2px 4px 2px 0}
+.chip i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.chip .bar{width:36px;height:4px;background:var(--line);border-radius:2px;overflow:hidden}
+.chip .bar u{display:block;height:100%;background:var(--ink)}
+#hint{color:var(--mute)}
+#start{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 88%,transparent);display:grid;place-items:center;z-index:20;padding:20px}
+.card{max-width:440px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px}
+.card h2{font:400 28px/1.1 Literata,serif;margin:0 0 12px}
+.card p{margin:0 0 14px;color:var(--mute)}
+.card button{width:100%;margin-top:6px}
+#calib{position:fixed;inset:0;background:var(--bg);z-index:30;display:none}
+#calib.show{display:block}
+#dot{position:absolute;left:50%;width:26px;height:26px;margin:-13px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 10px color-mix(in srgb,var(--acc) 25%,transparent)}
+#calibText{position:absolute;left:0;right:0;top:42%;text-align:center;padding:0 24px;font-size:17px}
+#cam{position:fixed;top:64px;right:12px;width:96px;z-index:6;display:none;text-align:center;font-size:11px;color:var(--mute)}
+#cam video{width:96px;height:72px;object-fit:cover;border-radius:10px;transform:scaleX(-1);background:#000;display:block}
+#gaze{position:fixed;left:6px;width:6px;height:28px;margin-top:-14px;border-radius:3px;background:var(--sfx);z-index:6;display:none;pointer-events:none}
+#msg{position:fixed;left:50%;top:76px;transform:translateX(-50%);max-width:min(92vw,460px);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;z-index:40;display:none;font-size:14px}
+@media (prefers-reduced-motion:reduce){.s{transition:none}}
+</style>
+</head>
+<body>
+<header><div><b>Soundtrack reader</b> <span>· prototype 2</span></div><button id="mute">Sound on</button></header>
+
+<main>
+ <h1>The last coach to Harrowmere</h1>
+ <p class="byline">A short original story, tagged with sound cues for this prototype.</p>
+ <div id="book"></div>
+</main>
+
+<div id="dock">
+ <div class="row">
+  <div class="seg" role="group" aria-label="Reading position from">
+   <button id="m-pace" class="on">Pace</button><button id="m-tap">Tap</button><button id="m-eyes">Eyes</button>
+  </div>
+  <button id="play">Pause</button>
+  <label class="w" id="wpmBox">Speed <input id="wpm" type="range" min="100" max="400" step="10" value="200"> <span id="wpmV">200</span> wpm</label>
+  <button id="tagsBtn">Show cues</button>
+  <label class="w">Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.8"></label>
+ </div>
+ <div class="row" id="playing"><span id="hint">Tap any sentence to jump there.</span></div>
+</div>
+
+<div id="start"><div class="card">
+ <h2>Read with a soundtrack</h2>
+ <p>Rain, hoofbeats and music play as you reach them in the story. Use headphones if you can.</p>
+ <p>On iPhone, switch the ringer off silent: Safari mutes web sound in silent mode.</p>
+ <button id="go" class="on">Start reading</button>
+</div></div>
+
+<div id="calib"><div id="dot"></div><div id="calibText"></div></div>
+<div id="cam"><video id="video" playsinline muted></video><div id="camState">Starting…</div></div>
+<div id="gaze"></div>
+<div id="msg"></div>
+
+<script>
+{
+/* ---------- Story with inline cue tags: [[+id]] start, [[-id]] end (inclusive), [[!id]] one-shot ---------- */
+const STORY=[
+"[[+wind]]The moor ran out in every direction, flat and brown and sighing under a sky the colour of slate. [[+walk]]Ada pulled her coat tighter and kept walking. The road had been a road once; now it was two pale ruts and an argument with the heather.",
+"She had been told the inn stood where the old drove road crossed the river. She had been told a great many things in the village, most of them with a wink. The light was going, and the wind went looking for gaps in her collar.",
+"[[!thunder]]Somewhere far off, the sky cleared its throat. [[+rain]]The first drops came slantwise, cold as coins, and then all at once the rain was everywhere, drumming on her hood and hissing in the grass. [[-wind]]She bent her head and walked faster.",
+"That was when she heard it. [[!hooves]][[-walk]]Behind her, low at first and then unmistakable, came the beat of hooves on the soaked road — a horse, ridden hard, coming her way. [[!heather]]She stepped into the heather and turned. [[!splash]]A rider came out of the grey, cloak streaming, and thundered past so close that mud spattered her boots. He did not look back.",
+"[[+walk2]]Ahead, where he had gone, a light swung into view: a lantern on a pole, and beneath it a long low building with smoke flattening off its chimney. Harrowmere. [[-walk2]]She almost laughed.",
+"[[!door]]The door groaned on its hinges as she pushed it open. [[-rain]][[+fire]][[!floor]]Warmth hit her like a hand. A fire roared in a hearth big enough to stand in, and the room smelled of peat and wet wool and something stewing. A handful of drinkers looked up, and looked away.",
+"The rider was there, by the fire, his cloak steaming on a chair. He was older than she had guessed, with a grey beard cut short and eyes that took her measure and filed it. [[!cupdown]]The landlord set a cup in front of her without being asked.",
+"[[+tense]]“You’re the Marsh girl,” the rider said. It was not a question. The room had gone quiet in the way rooms do when everyone has decided to listen without seeming to.",
+"“I’m Ada Marsh,” she said. “And you nearly ran me down.” “If I’d wanted to run you down,” he said, “you’d be lying in the heather.”",
+"[[!chair]]He leaned forward. “Your father owed me a debt. He wrote that you would carry it.” [[!slam]]Ada set her cup down so hard that it rang against the table. “My father is dead.” “I know,” he said quietly. “That is why I rode so hard to meet you.”",
+"For a long moment neither of them spoke. [[!pop]]The fire cracked and spat. [[!rustle]]Then he reached into his coat, and every person in the room tensed. [[-tense]]But what he drew out was only a small book, its leather cover worn soft at the corners.",
+"[[+calm]]“He didn’t owe me money,” the rider said. “He owed me an ending. He started this, and never finished it.” [[!slide]]He slid the book across the table. On the first page, in her father’s small slanting hand, was her own name.",
+"Outside, the rain had softened to a whisper. [[!page]]Ada opened the book and began to read, and for the first time since the funeral she did not feel alone.",
+"[[-fire]][[!owl]]Somewhere out on the moor, an owl called once, and then the night was still. [[-calm]]The end."
+];
+
+/* ---------- Sound definitions ---------- */
+const SOUNDS={
+ wind:{kind:'ambience',label:'Moor wind',vol:.55,fade:3},
+ rain:{kind:'ambience',label:'Rain',vol:.6,fade:2.5},
+ fire:{kind:'ambience',label:'Hearth fire',vol:.6,fade:2},
+ tense:{kind:'music',label:'Tense score',vol:.55,fade:3},
+ calm:{kind:'music',label:'Gentle score',vol:.5,fade:4},
+ thunder:{kind:'effect',label:'Distant thunder',vol:2,lead:0,dur:5},
+ hooves:{kind:'effect',label:'Horse galloping past',vol:.9,lead:1,dur:12.5},
+ door:{kind:'effect',label:'Door hinge squeals',vol:.6,lead:0,dur:2.4},
+ slam:{kind:'effect',label:'Cup struck on table',vol:.8,lead:0,dur:1.2},
+ owl:{kind:'effect',label:'Owl',vol:.6,lead:0,dur:2.2},
+ walk:{kind:'ambience',label:'Footsteps on the wet road',vol:.7,fade:.6},
+ heather:{kind:'effect',label:'Rustle of heather',vol:1.2,lead:0,dur:1.2},
+ splash:{kind:'effect',label:'Mud splash',vol:1.1,lead:0,dur:1},
+ floor:{kind:'effect',label:'Steps on creaking floorboards',vol:.65,lead:0,dur:2.6},
+ cupdown:{kind:'effect',label:'Cup set on the table',vol:.7,lead:0,dur:1},
+ chair:{kind:'effect',label:'Chair creaks',vol:.55,lead:0,dur:1.3},
+ pop:{kind:'effect',label:'Log pops',vol:1.3,lead:0,dur:.8},
+ rustle:{kind:'effect',label:'Coat rustle',vol:1.5,lead:0,dur:1.5},
+ slide:{kind:'effect',label:'Book slides across wood',vol:1.1,lead:0,dur:1.4},
+ page:{kind:'effect',label:'Page turns',vol:.7,lead:0,dur:.8}
+};
+
+/* ---------- Parse story ---------- */
+const sentences=[], cues={}, TOK=/\[\[([+\-!])(\w+)\]\]/g;
+const cue=id=>cues[id]??=({start:null,end:null,shots:[]});
+const book=document.getElementById('book');
+book.innerHTML=STORY.map(p=>{
+ const parts=p.split(/(?<=[.!?;:][”’]?)\s+(?=[“‘A-Z\[])/);
+ return '<p>'+parts.map(raw=>{
+  const i=sentences.length; let tags='';
+  for(const m of raw.matchAll(TOK)){
+   const [,op,id]=m, c=cue(id), S=SOUNDS[id]??=SOUNDS[id.replace(/\d+$/,'')];
+   if(op==='+')c.start=i; else if(op==='-')c.end=i; else c.shots.push(i);
+   tags+=`<span class="tag ${S.kind}">${op==='-'?'■ ':op==='+'?'▶ ':'◆ '}${S.label}</span>`;
+  }
+  const text=raw.replace(TOK,'');
+  sentences.push({text,words:text.split(/\s+/).filter(Boolean).length});
+  return `${tags}<span class="s" data-i="${i}">${text.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</span>`;
+ }).join(' ')+'</p>';
+}).join('');
+const els=[...book.querySelectorAll('.s')];
+const cum=[];sentences.reduce((a,s,i)=>(cum[i]=a+s.words),0);
+
+/* ---------- State ---------- */
+let pos=0, mode='pace', playing=true, wordsRead=0, wpm=200;
+const fired=new Set(), layers={}, recent=[];
+const $=id=>document.getElementById(id);
+const msg=t=>{const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display='none',6000)};
+
+/* ---------- Audio ---------- */
+let ctx,master,noiseBuf;
+function initAudio(){
+ ctx=new (window.AudioContext||window.webkitAudioContext)();
+ const comp=ctx.createDynamicsCompressor();
+ master=ctx.createGain();master.gain.value=+$('vol').value;
+ master.connect(comp).connect(ctx.destination);
+ noiseBuf=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate);
+ const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+}
+const G=v=>{const g=ctx.createGain();g.gain.value=v;return g};
+const F=(type,f,q=1)=>{const b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;return b};
+function N(){const s=ctx.createBufferSource();s.buffer=noiseBuf;s.loop=true;s.start(0,Math.random()*3);return s}
+function O(type,f){const o=ctx.createOscillator();o.type=type;o.frequency.value=f;o.start();return o}
+function env(g,t,a,peak,d){g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d)}
+function burst(out,t,{f=2000,q=1,type='bandpass',a=.002,d=.03,peak=.5}={}){
+ const s=ctx.createBufferSource();s.buffer=noiseBuf;s.loop=true;const fl=F(type,f,q),g=G(0);env(g,t,a,peak,d);
+ s.connect(fl).connect(g).connect(out);s.start(t,Math.random()*3);s.stop(t+a+d+.05)}
+function tone(out,t,{f=440,f2,type='sine',a=.005,d=.3,peak=.3}={}){
+ const o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+a+d);
+ const g=G(0);env(g,t,a,peak,d);o.connect(g).connect(out);o.start(t);o.stop(t+a+d+.05)}
+// stick-slip creak: a slow sawtooth click train rung through resonant filters (hinges, floorboards, chairs)
+function creak(out,t,{dur=1,rates=[40,70],filters=[[400,6,3]],peak=.5}={}){
+ const o=ctx.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(rates[0],t);
+ rates.forEach((r,i)=>i&&o.frequency.linearRampToValueAtTime(r*(.9+Math.random()*.2),t+dur*i/(rates.length-1)));
+ const g=G(0);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+dur*.12);g.gain.setValueAtTime(peak,t+dur*.8);g.gain.linearRampToValueAtTime(0,t+dur);
+ filters.forEach(([f,q,v])=>{const b=F('bandpass',f,q),bg=G(v);o.connect(b).connect(bg).connect(g)});
+ g.connect(out);o.start(t);o.stop(t+dur+.05)}
+function stepRoad(out,t,k){burst(out,t,{type:'lowpass',f:500,a:.004,d:.09,peak:.7});burst(out,t+.03,{f:1800+k*300,q:1.2,a:.01,d:.07,peak:.18})}
+function stepWood(out,t,k){tone(out,t,{f:120,f2:70,d:.1,peak:.7});burst(out,t,{f:450+k*60,q:3,d:.06,peak:.45});burst(out,t,{type:'highpass',f:3000,d:.015,peak:.12})}
+function lfo(rate,depth,target){const o=O('sine',rate),g=G(depth);o.connect(g).connect(target);return o}
+function every(fn,min,max){let alive=true;(function loop(){if(!alive)return;fn(ctx.currentTime+.02);setTimeout(loop,min+Math.random()*(max-min))})();return()=>alive=false}
+
+const MAKE={
+ wind(out){const n=N(),bp=F('bandpass',500,.8),g=G(.7);n.connect(bp).connect(g).connect(out);
+  const l1=lfo(.13,300,bp.frequency),l2=lfo(.07,.35,g.gain);return()=>[n,l1,l2].forEach(x=>x.stop())},
+ rain(out){const n=N(),n2=N(),g=G(.32),g2=G(.5);n.connect(F('highpass',900)).connect(F('lowpass',7000)).connect(g).connect(out);
+  n2.connect(F('lowpass',450)).connect(g2).connect(out);
+  const st=every(t=>burst(out,t,{f:2500+Math.random()*4000,q:3,d:.01+Math.random()*.02,peak:.05+Math.random()*.2}),25,110);
+  return()=>{n.stop();n2.stop();st()}},
+ fire(out){const n=N(),g=G(.55);n.connect(F('lowpass',380)).connect(g).connect(out);const l=lfo(.4,.2,g.gain);
+  const st=every(t=>{burst(out,t,{f:1200+Math.random()*4500,q:1.2,d:.004+Math.random()*.025,peak:.15+Math.random()*.6});
+   if(Math.random()<.06)burst(out,t,{type:'lowpass',f:300,d:.08,peak:.8})},20,260);
+  return()=>{n.stop();l.stop();st()}},
+ walk(out){let k=0;const st=every(t=>{stepRoad(out,t,k=1-k)},540,600);return st},
+ tense(out){const lp=F('lowpass',260,2),g=G(.35);lp.connect(g).connect(out);
+  const a=O('sawtooth',55),b=O('sawtooth',55.4);a.connect(lp);b.connect(lp);const l1=lfo(.05,120,lp.frequency);
+  const c=O('sine',58.27),cg=G(.1);c.connect(cg).connect(out);
+  const h=O('triangle',466.16),hg=G(.035),trem=G(.02);h.connect(hg).connect(out);const l2=lfo(5.5,.02,hg.gain);
+  const st=every(t=>{tone(out,t,{f:75,f2:40,d:.18,peak:.55});tone(out,t+.24,{f:70,f2:40,d:.16,peak:.35})},1050,1050);
+  return()=>{[a,b,c,h,l1,l2].forEach(x=>x.stop());st()}},
+ calm(out){const lp=F('lowpass',1400),g=G(.9);lp.connect(g).connect(out);
+  const os=[130.81,196,261.63,329.63].map(f=>{const o=O('triangle',f),og=G(.05);o.connect(og).connect(lp);return o});
+  const l=lfo(.08,.25,g.gain);const notes=[523.25,587.33,659.25,783.99,880];
+  const st=every(t=>{const f=notes[Math.floor(Math.random()*notes.length)];tone(out,t,{f,a:.01,d:2.6,peak:.08});tone(out,t,{f:f*2,a:.01,d:1.2,peak:.02})},2200,4800);
+  return()=>{os.forEach(o=>o.stop());l.stop();st()}}
+};
+const PLAY={
+ thunder(out){const t=ctx.currentTime;burst(out,t,{type:'lowpass',f:260,q:.5,a:.5,d:3.8,peak:1});burst(out,t+.1,{type:'lowpass',f:900,a:.05,d:1.1,peak:.45});burst(out,t+1.3,{type:'lowpass',f:180,a:.3,d:2.8,peak:.7})},
+ hooves(out){const t=ctx.currentTime,g=G(0),pan=ctx.createStereoPanner?ctx.createStereoPanner():G(1);g.connect(pan).connect(out);
+  g.gain.setValueAtTime(.03,t);g.gain.linearRampToValueAtTime(1,t+8);g.gain.linearRampToValueAtTime(.85,t+9);g.gain.linearRampToValueAtTime(.001,t+12.5);
+  if(pan.pan){pan.pan.setValueAtTime(-.9,t);pan.pan.linearRampToValueAtTime(-.1,t+8);pan.pan.linearRampToValueAtTime(.9,t+12.5)}
+  for(let c=0;c<22;c++){const b=t+c*.58;[0,.11,.22].forEach((o,k)=>{const h=b+o+Math.random()*.015;
+   burst(g,h,{f:650+Math.random()*350,q:1.6,d:.045,peak:.9-k*.15});tone(g,h,{f:150,f2:55,d:.08,peak:.6})})}},
+ door(out){const t=ctx.currentTime;
+  burst(out,t,{f:2500,q:4,d:.03,peak:.5});tone(out,t,{f:1800,d:.08,peak:.08}); // latch lifts
+  creak(out,t+.15,{dur:1.7,rates:[38,62,90,55,80,46,70],filters:[[1450,14,6],[2650,16,4],[720,8,2]],peak:.55}); // dry hinge squeal
+  creak(out,t+.2,{dur:1.5,rates:[22,30,26],filters:[[260,5,3]],peak:.3}); // door's own wood groan
+  tone(out,t+1.95,{f:85,f2:45,d:.3,peak:.6});burst(out,t+1.95,{type:'lowpass',f:500,d:.15,peak:.4})}, // swings to the wall
+ heather(out){const t=ctx.currentTime;[0,.18,.4].forEach((o,i)=>burst(out,t+o,{f:2600+i*700,q:.6,a:.06,d:.35,peak:.35}));burst(out,t+.1,{type:'lowpass',f:700,a:.03,d:.25,peak:.4})},
+ splash(out){const t=ctx.currentTime;burst(out,t,{type:'lowpass',f:1400,a:.005,d:.3,peak:.9});burst(out,t,{f:600,q:2,d:.18,peak:.6});
+  for(let i=0;i<8;i++)burst(out,t+.12+Math.random()*.5,{f:2500+Math.random()*3000,q:4,d:.02,peak:.15})},
+ floor(out){const t=ctx.currentTime;[0,.55,1.1,1.65].forEach((o,k)=>stepWood(out,t+o,k%2));
+  creak(out,t+.6,{dur:.6,rates:[28,45,33],filters:[[310,7,4],[640,9,2.5]],peak:.6});
+  creak(out,t+1.7,{dur:.45,rates:[35,55],filters:[[280,7,4],[590,9,2]],peak:.45})},
+ cupdown(out){const t=ctx.currentTime;tone(out,t,{f:190,f2:110,d:.07,peak:.5});burst(out,t,{type:'highpass',f:3000,d:.02,peak:.25});tone(out,t,{f:940,d:.35,peak:.06});tone(out,t,{f:2310,d:.2,peak:.03})},
+ chair(out){const t=ctx.currentTime;creak(out,t,{dur:.9,rates:[30,52,38,60],filters:[[380,6,4],[820,9,2.5]],peak:.6});tone(out,t+.95,{f:140,f2:80,d:.08,peak:.4})},
+ pop(out){const t=ctx.currentTime;burst(out,t,{f:1800,q:.8,d:.015,peak:1});burst(out,t,{type:'lowpass',f:400,d:.1,peak:.7});
+  for(let i=0;i<5;i++)burst(out,t+.05+Math.random()*.3,{f:3000+Math.random()*3000,q:2,d:.008,peak:.3})},
+ rustle(out){const t=ctx.currentTime;for(let i=0;i<7;i++)burst(out,t+i*.16+Math.random()*.06,{f:1800+Math.random()*2500,q:.8,a:.03,d:.12+Math.random()*.15,peak:.15+Math.random()*.2})},
+ slide(out){const t=ctx.currentTime,n=N(),bp=F('bandpass',700,.9),g=G(0);n.connect(bp).connect(g).connect(out);
+  bp.frequency.setValueAtTime(600,t);bp.frequency.linearRampToValueAtTime(1100,t+1);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.45,t+.12);g.gain.setValueAtTime(.4,t+.8);g.gain.linearRampToValueAtTime(0,t+1.05);n.stop(t+1.1);
+  tone(out,t+1.05,{f:160,f2:100,d:.06,peak:.35})},
+ page(out){const t=ctx.currentTime;burst(out,t,{type:'highpass',f:2200,a:.08,d:.22,peak:.35});burst(out,t+.18,{f:1200,q:1,a:.01,d:.12,peak:.25});burst(out,t+.3,{type:'highpass',f:4000,d:.03,peak:.2})},
+ slam(out){const t=ctx.currentTime;tone(out,t,{f:220,f2:80,d:.12,peak:.9});burst(out,t,{type:'highpass',f:2500,d:.04,peak:.6});tone(out,t,{f:1320,d:.9,peak:.12});tone(out,t,{f:1985,d:.6,peak:.06})},
+ owl(out){const t=ctx.currentTime;tone(out,t,{f:410,f2:360,a:.08,d:.5,peak:.35});tone(out,t+1,{f:415,f2:375,a:.05,d:.22,peak:.3});tone(out,t+1.35,{f:415,f2:350,a:.05,d:.55,peak:.3})}
+};
+
+for(const id in cues){const b=id.replace(/\d+$/,'');if(MAKE[b])MAKE[id]??=MAKE[b];if(PLAY[b])PLAY[id]??=PLAY[b]}
+window.soundLab={PLAY,use(c){ctx=c;noiseBuf=c.createBuffer(1,c.sampleRate*4,c.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}};
+function startLayer(id){const S=SOUNDS[id],g=G(0),t=ctx.currentTime;g.connect(master);
+ const stop=MAKE[id](g);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(S.vol,t+S.fade);layers[id]={g,stop,leaving:false}}
+function endLayer(id){const L=layers[id],S=SOUNDS[id],t=ctx.currentTime;L.leaving=true;
+ L.g.gain.cancelScheduledValues(t);L.g.gain.setValueAtTime(L.g.gain.value,t);L.g.gain.linearRampToValueAtTime(0,t+S.fade);
+ setTimeout(()=>{L.stop();L.g.disconnect();if(layers[id]===L)delete layers[id]},S.fade*1000+200)}
+function playShot(id){const S=SOUNDS[id],g=G(S.vol);g.connect(master);PLAY[id](g);recent.push({id,until:performance.now()+S.dur*1000});setTimeout(()=>g.disconnect(),S.dur*1000+500)}
+
+function engine(){
+ if(!master)return;
+ for(const [id,c] of Object.entries(cues)){
+  const S=SOUNDS[id];
+  if(S.kind==='effect'){c.shots.forEach(at=>{const k=id+at;if(!fired.has(k)&&pos>=at-S.lead&&pos<=at+1){fired.add(k);playShot(id)}});continue}
+  const on=pos>=c.start&&pos<=(c.end??Infinity), L=layers[id];
+  if(on&&(!L||L.leaving)){if(L)delete layers[id];startLayer(id)} else if(!on&&L&&!L.leaving)endLayer(id);
+ }
+ dock();
+}
+function dock(){
+ const now=performance.now();while(recent.length&&recent[0].until<now)recent.shift();
+ const kinds={ambience:'var(--amb)',music:'var(--mus)',effect:'var(--sfx)'};
+ const rows=[...Object.entries(layers).filter(([,L])=>!L.leaving).map(([id,L])=>[id,Math.min(1,L.g.gain.value/SOUNDS[id].vol)]),...recent.map(r=>[r.id,1])];
+ $('playing').innerHTML=rows.length?rows.map(([id,v])=>`<span class="chip"><i style="background:${kinds[SOUNDS[id].kind]}"></i>${SOUNDS[id].label}<span class="bar"><u style="width:${Math.round(v*100)}%"></u></span></span>`).join(''):'<span id="hint">Quiet here. Tap any sentence to jump.</span>';
+}
+
+/* ---------- Position ---------- */
+function setPos(i,scroll){
+ i=Math.max(0,Math.min(sentences.length-1,i));
+ if(i!==pos){els[pos].classList.remove('cur');pos=i}
+ els[pos].classList.add('cur');
+ if(scroll){const r=els[pos].getBoundingClientRect(),target=innerHeight*.36;if(Math.abs(r.top-target)>70)scrollBy({top:r.top-target,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+ engine();
+}
+book.addEventListener('click',e=>{const s=e.target.closest('.s');if(!s)return;const i=+s.dataset.i;wordsRead=i?cum[i-1]:0;setPos(i,mode==='pace');holdUntil=performance.now()+1500});
+
+let last=performance.now(),holdUntil=0;
+function frame(now){
+ const dt=(now-last)/1000;last=now;
+ if(master&&mode==="pace"&&playing){wordsRead+=wpm/60*dt;let i=pos;while(i<sentences.length-1&&wordsRead>cum[i])i++;if(i!==pos)setPos(i,true)}
+ requestAnimationFrame(frame);
+}
+setInterval(engine,250);
+
+/* ---------- Controls ---------- */
+function setMode(m){
+ mode=m;['pace','tap','eyes'].forEach(k=>$('m-'+k).classList.toggle('on',k===m));
+ $('play').style.display=$('wpmBox').style.display=m==='pace'?'':'none';
+ if(m==='pace')wordsRead=pos?cum[pos-1]:0;
+ if(m==='eyes')startEyes();else stopEyes();
+}
+$('m-pace').onclick=()=>setMode('pace');$('m-tap').onclick=()=>setMode('tap');$('m-eyes').onclick=()=>setMode('eyes');
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Resume'};
+$('wpm').oninput=e=>{wpm=+e.target.value;$('wpmV').textContent=wpm};
+$('tagsBtn').onclick=()=>{const on=book.classList.toggle('tags');$('tagsBtn').classList.toggle('on',on);$('tagsBtn').textContent=on?'Hide cues':'Show cues'};
+$('vol').oninput=e=>{if(master&&!muted)master.gain.value=+e.target.value};
+let muted=false;
+$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'Sound off':'Sound on';if(master)master.gain.value=muted?0:+$('vol').value};
+$('go').onclick=async()=>{try{initAudio();await ctx.resume()}catch(e){msg('Sound could not start in this browser.')}$('start').remove();setPos(pos,true);last=performance.now()};
+
+/* ---------- Eye tracking (front camera, MediaPipe Face Landmarker) ---------- */
+let stream,lm,eyesOn=false,model=null,gy=null,cand=-1,candSince=0;
+const V='0.10.14';
+async function startEyes(){
+ eyesOn=true;$('cam').style.display='block';$('camState').textContent='Asking for camera…';
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('nocam');
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480},audio:false});
+ }catch(e){
+  msg('The camera is blocked here. Eye tracking works when this page is opened from its own web address in Safari. Using Tap mode meanwhile.');
+  setMode('tap');return;
+ }
+ const v=$('video');v.srcObject=stream;await v.play();
+ if(!lm){
+  $('camState').textContent='Loading face model…';
+  try{
+   const vis=await import(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${V}/vision_bundle.mjs`);
+   const fs=await vis.FilesetResolver.forVisionTasks(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${V}/wasm`);
+   lm=await vis.FaceLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:'GPU'},
+    runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true});
+  }catch(e){msg('Could not load the face model: '+e.message);setMode('tap');return}
+ }
+ if(!eyesOn)return;
+ if(!model)await calibrate();
+ if(!eyesOn)return;
+ $('gaze').style.display='block';track();
+}
+function stopEyes(){eyesOn=false;$('cam').style.display='none';$('gaze').style.display='none';stream?.getTracks().forEach(t=>t.stop());stream=null}
+function features(){
+ const v=$('video');if(!lm||v.readyState<2)return null;
+ const r=lm.detectForVideo(v,performance.now());
+ if(!r.faceBlendshapes?.length)return null;
+ const b={};r.faceBlendshapes[0].categories.forEach(c=>b[c.categoryName]=c.score);
+ const m=r.facialTransformationMatrixes?.[0]?.data;const pitch=m?Math.atan2(m[6],m[10]):0;
+ return [(b.eyeLookDownLeft+b.eyeLookDownRight-b.eyeLookUpLeft-b.eyeLookUpRight)/2,pitch];
+}
+function calibrate(){
+ return new Promise(done=>{
+  const c=$('calib'),dot=$('dot'),txt=$('calibText');c.classList.add('show');
+  const pts=[.12,.88,.5,.3,.7],X=[],Y=[];let k=0;
+  txt.textContent='Hold the phone as you read. Follow the dot with your eyes.';
+  const step=()=>{
+   if(!eyesOn){c.classList.remove('show');return done()}
+   if(k>=pts.length){c.classList.remove('show');model=fit(X,Y);return done()}
+   const y=pts[k]*innerHeight;dot.style.top=y+'px';txt.style.top=(pts[k]<.5?62:22)+'%';
+   const t0=performance.now();
+   const grab=()=>{const el=performance.now()-t0;const f=features();if(f&&el>700)X.push(f),Y.push(y);
+    $('camState').textContent=f?'Face found':'No face';
+    if(el<2000)requestAnimationFrame(grab);else{k++;step()}};
+   grab();
+  };
+  setTimeout(step,1500);
+ });
+}
+function fit(X,Y){ // least squares y = a*f0 + b*f1 + c, small ridge
+ const A=[[0,0,0],[0,0,0],[0,0,0]],B=[0,0,0];
+ X.forEach((x,i)=>{const r=[x[0],x[1],1];for(let p=0;p<3;p++){B[p]+=r[p]*Y[i];for(let q=0;q<3;q++)A[p][q]+=r[p]*r[q]}});
+ for(let p=0;p<2;p++)A[p][p]+=1e-3*X.length;
+ for(let i=0;i<3;i++){let m=i;for(let j=i+1;j<3;j++)if(Math.abs(A[j][i])>Math.abs(A[m][i]))m=j;[A[i],A[m]]=[A[m],A[i]];[B[i],B[m]]=[B[m],B[i]];
+  for(let j=i+1;j<3;j++){const f=A[j][i]/A[i][i];for(let q=i;q<3;q++)A[j][q]-=f*A[i][q];B[j]-=f*B[i]}}
+ const w=[0,0,0];for(let i=2;i>=0;i--){let s=B[i];for(let q=i+1;q<3;q++)s-=A[i][q]*w[q];w[i]=s/A[i][i]}
+ return w;
+}
+function track(){
+ if(!eyesOn)return;
+ const f=features(),now=performance.now();
+ $('camState').textContent=f?'Tracking':'No face';
+ if(f&&model){
+  const y=model[0]*f[0]+model[1]*f[1]+model[2];gy=gy==null?y:gy+.15*(y-gy);
+  const yy=Math.max(0,Math.min(innerHeight,gy));$('gaze').style.top=yy+'px';
+  const el=document.elementFromPoint(book.getBoundingClientRect().left+40,yy)?.closest?.('.s');
+  if(el&&now>holdUntil){const i=+el.dataset.i;if(i!==cand){cand=i;candSince=now}
+   const need=i>pos?350:1200; // reading flows forward; backward jumps must be held longer
+   if(i!==pos&&now-candSince>need)setPos(i,false)}
+ }
+ requestAnimationFrame(track);
+}
+$('camState').onclick=()=>{model=null;if(eyesOn)calibrate().then(()=>{})};
+
+/* keep place across a page refresh */
+const hot=window.claude?.hot;hot?.snapshot(()=>({pos,wpm}));
+const boot=d=>{if(d?.pos)pos=Math.min(d.pos,sentences.length-1);if(d?.wpm){wpm=d.wpm;$('wpm').value=wpm;$('wpmV').textContent=wpm}els[pos].classList.add('cur');requestAnimationFrame(frame)};
+hot?.ready?hot.ready(boot):boot(hot?.data??{});
+}
+</script>
+</body>
+</html>
