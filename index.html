@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Soundtrack reader prototype</title>
-<meta name="claude:search" content="A prototype e-book reader that plays sound effects, ambience and music in time with where you are reading. Pick a story, an original moorland tale or a public-domain scene from Dostoevsky, and cues such as footsteps, a doorbell, a crowd or a heartbeat play as you reach each sentence; your position comes from a reading pace, a tap, or front-camera eye tracking. Dark night-reading page with a dock of playback controls, like a film soundtrack for printed text.">
+<meta name="claude:search" content="A prototype e-book reader that plays sound effects, ambience and classical music in time with where you are reading. Read an original moorland tale, the pawnbroker scene from Dostoevsky, or the whole of Crime and Punishment chapter by chapter, with cues such as footsteps, knocks, rain and a carriage, and recordings by Beethoven, Chopin, Tchaikovsky and Mussorgsky. Reading position comes from a set pace, a tap, or eye tracking with the front camera.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,300;7..72,400;7..72,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -26,6 +26,8 @@ header span{color:var(--mute);font-size:14px}
 header{flex-wrap:wrap}.hr{display:flex;gap:8px;flex-wrap:wrap}
 select{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:22px;border:1px solid var(--line);background:var(--panel);color:var(--ink);max-width:100%}
 .gap{text-align:center;color:var(--mute)}
+#chnav{display:flex;gap:8px;align-items:center;margin:0 0 18px}#chnav select{flex:1}#chnav[hidden],#endnav[hidden]{display:none}
+#endnav{text-align:center;margin:30px 0}.credits{color:var(--mute);font-size:13px;line-height:1.5;margin-top:40px;border-top:1px solid var(--line);padding-top:14px}
 main{max-width:680px;margin:0 auto;padding:40px 22px 260px}
 h1{font:300 clamp(34px,7vw,50px)/1.05 Literata,Georgia,serif;margin:8px 0 10px}
 .byline{color:var(--mute);font-size:14px;margin:0 0 36px}
@@ -60,17 +62,27 @@ input[type=range]{width:120px;accent-color:var(--acc)}
 #cam{position:fixed;top:64px;right:12px;width:96px;z-index:6;display:none;text-align:center;font-size:11px;color:var(--mute)}
 #cam video{width:96px;height:72px;object-fit:cover;border-radius:10px;transform:scaleX(-1);background:#000;display:block}
 #gaze{position:fixed;left:6px;width:6px;height:28px;margin-top:-14px;border-radius:3px;background:var(--sfx);z-index:6;display:none;pointer-events:none}
+dialog#mine{max-width:560px;width:calc(100% - 24px);max-height:88vh;border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--ink);padding:22px}
+dialog#mine::backdrop{background:rgb(0 0 0 / .45)}
+#mine h2{font:400 28px/1.1 Literata,serif;margin:0 0 10px}#mine p{color:var(--mute);margin:0 0 12px}
+.slot{border-top:1px solid var(--line);padding:14px 0}.slot b{display:block}.slot .q{color:var(--mute);font-size:14px;margin:2px 0 8px}
+.slot .row2{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.slot input[type=text]{width:74px;min-height:44px;border-radius:22px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 12px;font-size:16px}
+.slot .nm{font-size:14px;flex-basis:100%}.chk{display:flex;gap:10px;align-items:center;margin:14px 0}.chk input{width:22px;height:22px}
+#mine .tip{font-size:14px}#mineDone{width:100%}
 #msg{position:fixed;left:50%;top:76px;transform:translateX(-50%);max-width:min(92vw,460px);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;z-index:40;display:none;font-size:14px}
 @media (prefers-reduced-motion:reduce){.s{transition:none}}
 </style>
 </head>
 <body>
-<header><div><b>Soundtrack reader</b> <span>· prototype 6</span></div><div class="hr"><select id="story" aria-label="Story"><option value="harrowmere">The last coach to Harrowmere</option><option value="crime">Crime and Punishment: the pawnbroker</option></select><button id="mute">Sound on</button></div></header>
+<header><div><b>Soundtrack reader</b> <span>· prototype 8</span></div><div class="hr"><select id="story" aria-label="Story"><option value="harrowmere">The last coach to Harrowmere</option><option value="crime">Crime and Punishment: the pawnbroker</option><option value="book">Crime and Punishment: the whole novel</option></select><button id="mineBtn">Your music</button><button id="mute">Sound on</button></div></header>
 
 <main>
+ <nav id="chnav" hidden><button id="prevCh" aria-label="Previous chapter">‹</button><select id="chapter" aria-label="Chapter"></select><button id="nextCh" aria-label="Next chapter">›</button></nav>
  <h1 id="title">The last coach to Harrowmere</h1>
  <p class="byline" id="byline">A short original story, tagged with sound cues for this prototype.</p>
  <div id="book"></div>
+ <p id="endnav" hidden><button id="nextCh2" class="on">Next chapter ›</button></p>
+ <p class="credits" id="credits"></p>
 </main>
 
 <div id="dock">
@@ -81,6 +93,7 @@ input[type=range]{width:120px;accent-color:var(--acc)}
   <button id="play">Pause</button>
   <label class="w" id="wpmBox">Speed <input id="wpm" type="range" min="100" max="400" step="10" value="200"> <span id="wpmV">200</span> wpm</label>
   <button id="tagsBtn">Show cues</button>
+  <button id="spatialBtn" class="on" aria-pressed="true">3D sound</button><button id="pulseBtn" aria-pressed="false">Pulse</button>
   <label class="w">Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.8"></label>
  </div>
  <div class="row" id="playing"><span id="hint">Tap any sentence to jump there.</span></div>
@@ -88,18 +101,28 @@ input[type=range]{width:120px;accent-color:var(--acc)}
 
 <div id="start"><div class="card">
  <h2>Read with a soundtrack</h2>
- <p>Rain, hoofbeats and music play as you reach them in the story. Use headphones if you can.</p>
+ <p>Footsteps, rain, knocks and classical music play as you reach them in the story. Use headphones if you can.</p>
  <p>On iPhone, switch the ringer off silent: Safari mutes web sound in silent mode.</p>
+ <p>You can also give the reader songs from your own life, one for each feeling in the story.</p>
  <button id="go" class="on">Start reading</button>
+ <button id="goMine">Choose my songs first</button>
 </div></div>
 
 <div id="calib"><div id="dot"></div><div id="calibText"></div></div>
 <div id="cam"><video id="video" playsinline muted></video><div id="camState">Starting…</div></div>
 <div id="gaze"></div>
 <div id="msg"></div>
+<dialog id="mine"><form method="dialog">
+ <h2>Your music</h2>
+ <p>A song you already know brings back the moment you heard it, and the feeling with it. For each feeling below, pick a song you connect to a real moment when you felt that way. The reader plays it wherever the story asks for that feeling, in place of the classical piece. Your songs stay on this phone and are never uploaded.</p>
+ <p class="tip">Singing competes with the words you are reading. Set the start time to an instrumental passage, or turn on “Soften singing”.</p>
+ <div id="slots"></div>
+ <label class="chk"><input type="checkbox" id="softVox"> Soften singing in my songs (works on most studio stereo recordings)</label>
+ <button value="close" class="on" id="mineDone">Done</button>
+</form></dialog>
 
 <script>
-{
+(async()=>{
 /* ---------- Story with inline cue tags: [[+id]] start, [[-id]] end (inclusive), [[!id]] one-shot ---------- */
 const STORIES={
 harrowmere:{title:'The last coach to Harrowmere',byline:'A short original story, tagged with sound cues for this prototype.',text:[
@@ -151,10 +174,29 @@ crime:{title:'Crime and Punishment',byline:'Fyodor Dostoevsky (1866), Part I, en
 "The old woman was as always bareheaded. Her thin, light hair, streaked with grey, thickly smeared with grease, was plaited in a rat’s tail and fastened by a broken horn comb which stood out on the nape of her neck. As she was so short, the blow fell on the very top of her skull. [[!fall]]She cried out, but very faintly, and suddenly sank all of a heap on the floor, raising her hands to her head. In one hand she still held “the pledge.” [[!blows]]Then he dealt her another and another blow with the blunt side and on the same spot. [[!bodyback]]The blood gushed as from an overturned glass, the body fell back. [[!stepback]]He stepped back, let it fall, and at once bent over her face; [[+ring]][[~heart=0.7]]she was dead. [[-ring]]Her eyes seemed to be starting out of their sockets, the brow and the whole face were drawn and contorted convulsively.",
 "[[!axedown]]He laid the axe on the ground near the dead body and felt at once in her pocket (trying to avoid the streaming blood)—the same right hand pocket from which she had taken the key on his last visit. He was in full possession of his faculties, free from confusion or giddiness, but his hands were still trembling. He remembered afterwards that he had been particularly collected and careful, trying all the time not to get smeared with blood… [[!keys]][[~heart=1]]He pulled out the keys at once, they were all, as before, in one bunch on a steel ring. [[!runsteps]]He ran at once into the bedroom with them. It was a very small room with a whole shrine of holy images. Against the other wall stood a big bed, very clean and covered with a silk patchwork wadded quilt. Against a third wall was a chest of drawers. [[!keyslock]][[+dread2=0.5]]Strange to say, so soon as he began to fit the keys into the chest, so soon as he heard their jingling, a convulsive shudder passed over him. [[!shudder]]He suddenly felt tempted again to give it all up and go away. [[~dread2=1]][[-dread2]][[-heart]][[-flattone]]But that was only for an instant; it was too late to go back."]}
 };
-const storyId=STORIES[location.hash.slice(1)]?location.hash.slice(1):'harrowmere', STORY=STORIES[storyId].text;
-document.getElementById('title').textContent=STORIES[storyId].title;document.getElementById('byline').textContent=STORIES[storyId].byline;
+const [hId,hCh]=location.hash.slice(1).split('-');
+const storyKey=hId==='book'?'book-'+(+hCh||0):STORIES[hId]?hId:'harrowmere';
+let storyId=storyKey.split('-')[0],STORY,chIndex=+hCh||0;
+if(storyId==='book'){
+ try{
+  const r=await fetch('crime.json');if(!r.ok)throw new Error(r.status);
+  const B=await r.json();chIndex=Math.min(Math.max(0,chIndex),B.chapters.length-1);const C=B.chapters[chIndex];
+  STORY=C.paras;
+  document.getElementById('title').textContent=(C.part==='Epilogue'?'Epilogue':C.part)+', Chapter '+C.ch;
+  document.getElementById('byline').textContent='Crime and Punishment, Fyodor Dostoevsky (1866), translated by Constance Garnett. Public domain. Sound cues in this chapter were placed automatically from the words in the text, except the pawnbroker scene in Part I, which was placed by hand. The novel describes a murder.';
+  const sel=document.getElementById('chapter');sel.innerHTML=B.chapters.map((c,i)=>`<option value="${i}">${c.part==='Epilogue'?'Epilogue':c.part} · Chapter ${c.ch}</option>`).join('');sel.value=chIndex;
+  const go=i=>{location.hash='book-'+i};sel.onchange=e=>go(e.target.value);
+  document.getElementById('prevCh').onclick=()=>chIndex>0&&go(chIndex-1);document.getElementById('nextCh').onclick=document.getElementById('nextCh2').onclick=()=>chIndex<B.chapters.length-1&&go(chIndex+1);
+  document.getElementById('prevCh').disabled=chIndex===0;document.getElementById('nextCh').disabled=chIndex===B.chapters.length-1;
+  document.getElementById('chnav').hidden=false;document.getElementById('endnav').hidden=chIndex===B.chapters.length-1;
+ }catch(e){
+  storyId='crime';STORY=STORIES.crime.text;
+  setTimeout(()=>msg('The whole novel needs the file crime.json next to this page. Showing the pawnbroker scene instead.'),300);
+ }
+}
+if(storyId!=='book'){STORY=STORIES[storyId].text;document.getElementById('title').textContent=STORIES[storyId].title;document.getElementById('byline').textContent=STORIES[storyId].byline}
 document.getElementById('story').value=storyId;
-document.getElementById('story').onchange=e=>{location.hash=e.target.value;location.reload()};
+document.getElementById('story').onchange=e=>{location.hash=e.target.value};
 addEventListener('hashchange',()=>location.reload());
 
 /* ---------- Sound definitions ---------- */
@@ -181,11 +223,11 @@ const SOUNDS={
  roomtense:{kind:'effect',label:'The whole room stiffens',vol:.6,wet:2,lead:0,dur:1.5},
  bookout:{kind:'effect',label:'Book set on the table',vol:.8,lead:0,dur:.6},
  bookopen:{kind:'effect',label:'Book cover opens',vol:.9,lead:0,dur:1},
- tense:{kind:'music',label:'Tense score',vol:.55,fade:3},
- calm:{kind:'music',label:'Gentle score',vol:.5,fade:4},
+ tense:{kind:'music',label:'Tchaikovsky, Pathétique Symphony',vol:.85,fade:4,fadeOut:3,piece:'dread'},
+ calm:{kind:'music',label:'Chopin, Nocturne in F minor',vol:.6,fade:5,fadeOut:4,piece:'nocturne'},
  thunder:{kind:'effect',label:'Thunder',wet:2,vol:2,lead:0,dur:6,duck:[.45,0,2.5]},
  gust:{kind:'effect',label:'Gust of wind',vol:.6,lead:0,dur:3.5},
- swell:{kind:'effect',label:'Tension swell',vol:.9,lead:0,dur:4,duck:[.25,0,3.6]},
+ swell:{kind:'effect',label:'Timpani roll',vol:.9,lead:0,dur:4,duck:[.25,0,3.6]},
  hooves:{kind:'effect',label:'Horse galloping past (breath, harness, cloak)',vol:1,lead:1,dur:12.5,duck:[.4,6.8,2.6]},
  door:{kind:'effect',label:'Door hinge squeals',vol:.6,lead:0,dur:2.4},
  slam:{kind:'effect',label:'Cup slammed on table',vol:.95,lead:0,dur:3,duck:[.12,0,1.8]},
@@ -204,7 +246,27 @@ const SOUNDS={
  street:{kind:'ambience',label:'Petersburg street at evening',vol:.55,fade:3,wet:.6},
  walkcity:{kind:'ambience',label:'His footsteps on the cobbles',vol:.8,fade:.6,wet:1},
  heart:{kind:'ambience',label:'His heartbeat',vol:.7,fade:2,nobed:true},
- dread:{kind:'music',label:'Dread score',vol:.5,fade:4,fadeOut:.12},
+ dread:{kind:'music',label:'Tchaikovsky, Pathétique Symphony',vol:.85,fade:4,fadeOut:.12,piece:'dread'},
+ // whole novel: one piece per chapter, brought in at the opening and at tense passages
+ mbrood:{kind:'music',label:'Schubert, Sonata in A minor',vol:.6,fade:5,fadeOut:5,piece:'brood'},
+ magitato:{kind:'music',label:'Mendelssohn, Quartet in F minor',vol:.55,fade:4,fadeOut:4,piece:'agitato'},
+ msorrow:{kind:'music',label:'Tchaikovsky, Pathétique, finale',vol:.75,fade:5,fadeOut:5,piece:'sorrow'},
+ mhope:{kind:'music',label:'Borodin, Nocturne',vol:.6,fade:6,fadeOut:6,piece:'hope'},
+ mtender:{kind:'music',label:'Borodin, Nocturne',vol:.6,fade:5,fadeOut:5,piece:'tender'},
+ mdread:{kind:'music',label:'Tchaikovsky, Pathétique Symphony',vol:.85,fade:5,fadeOut:5,piece:'dread'},
+ mstorm:{kind:'music',label:'Beethoven, Coriolan Overture',vol:.65,fade:4,fadeOut:5,piece:'storm'},
+ // whole novel: everyday sounds found in the text
+ knock:{kind:'effect',label:'Knock at the door',vol:.8,wet:1.2,lead:0,dur:1.5},
+ shut:{kind:'effect',label:'Door shuts',vol:.7,lead:0,dur:1.2},
+ carriage:{kind:'effect',label:'Carriage passing',vol:.5,wet:1,lead:0,dur:7.5},
+ shot:{kind:'effect',label:'Gunshot',vol:1,wet:2.5,lead:0,dur:3,duck:[.2,0,2]},
+ plunge:{kind:'effect',label:'Splash into water',vol:.9,wet:1.5,lead:0,dur:2},
+ stairsteps:{kind:'effect',label:'Steps on the stairs',vol:.7,wet:1.2,lead:0,dur:2.4},
+ steps:{kind:'effect',label:'Footsteps on boards',vol:.7,lead:0,dur:2},
+ thump:{kind:'effect',label:'Fist on the table',vol:.9,lead:0,dur:1},
+ glass:{kind:'effect',label:'Glass set down',vol:1.5,lead:0,dur:1.2},
+ coins:{kind:'effect',label:'Coins',vol:1.6,lead:0,dur:1.2},
+ water:{kind:'ambience',label:'Water lapping by the embankment',vol:.5,fade:3},
  yard:{kind:'ambience',label:'Courtyard, open windows',vol:.45,fade:2,wet:1.5},
  stairtone:{kind:'ambience',label:'Stone stairwell',vol:.5,fade:2},
  climb:{kind:'ambience',label:'Careful steps up the stairs',vol:.85,fade:.4,wet:1},
@@ -225,7 +287,7 @@ const SOUNDS={
  mutter:{kind:'effect',label:'He mutters, rings quietly',vol:.9,lead:0,dur:3},
  latch:{kind:'effect',label:'Latch unfastened',vol:.9,lead:0,dur:1.2},
  crack:{kind:'effect',label:'Door opens a crack',vol:.8,lead:0,dur:1},
- sting:{kind:'effect',label:'Music sting',vol:.8,lead:0,dur:2,duck:[.4,0,1.2]},
+ sting:{kind:'effect',label:'Timpani stroke',vol:.8,lead:0,dur:2,duck:[.4,0,1.2]},
  doorpull:{kind:'effect',label:'He drags the door open',vol:.9,lead:0,dur:1.2},
  scuffle:{kind:'effect',label:'Feet scuffle on the landing',vol:.9,lead:0,dur:1},
  advance:{kind:'effect',label:'He steps in on the boards',vol:.8,lead:0,dur:1.4},
@@ -246,7 +308,7 @@ const SOUNDS={
  keys:{kind:'effect',label:'Bunch of keys',vol:.8,lead:0,dur:1.5},
  runsteps:{kind:'effect',label:'He runs to the bedroom',vol:.8,lead:0,dur:1.4},
  keyslock:{kind:'effect',label:'Keys scraping at the lock',vol:.9,lead:0,dur:2.2},
- shudder:{kind:'effect',label:'A shudder',vol:.8,lead:0,dur:2.5,duck:[.5,0,2]}
+ shudder:{kind:'effect',label:'A shudder, low drum',vol:.8,lead:0,dur:2.5,duck:[.5,0,2]}
 };
 
 /* ---------- Parse story ---------- */
@@ -279,13 +341,13 @@ const $=id=>document.getElementById(id);
 const msg=t=>{const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display='none',6000)};
 
 /* ---------- Audio ---------- */
-let ctx,master,bed,verbIn,sends={},noiseBuf,scene='';
+let ctx,master,bed,povLP,povF=20000,verbIn,sends={},noiseBuf,scene='';
 function initAudio(){
  ctx=new (window.AudioContext||window.webkitAudioContext)();
  const comp=ctx.createDynamicsCompressor();
  master=ctx.createGain();master.gain.value=+$('vol').value;
  master.connect(comp).connect(ctx.destination);
- bed=ctx.createGain();bed.connect(master); // ambience + music bus, ducked under dramatic moments
+ bed=ctx.createGain();povLP=F('lowpass',20000,.7);bed.connect(povLP).connect(master); // ambience + music bus, ducked under dramatic moments
  // acoustic spaces: Foley is recorded dry and close, then placed in a space with a reverb send
  verbIn=ctx.createGain();
  for(const [name,sec,bright,pre,er] of [['moor',2.4,.12,.035,[]],['room',.9,.3,.006,[.007,.013,.019,.027,.034]],['street',1.2,.15,.02,[.03]],['arch',1.7,.22,.01,[.012,.021,.033]],['stairs',2.1,.28,.008,[.009,.017,.026,.04]],['flat',.45,.3,.003,[.004,.008,.011]]]){
@@ -328,32 +390,30 @@ function stepRoad(out,t,k){tone(out,t,{f:85,f2:45,d:.08,peak:.45});burst(out,t,{
 function stepWood(out,t,k){cloth(out,t-.07,.8);tone(out,t,{f:120,f2:70,d:.1,peak:.7});burst(out,t,{f:450+k*60,q:3,d:.06,peak:.45});burst(out,t,{type:'highpass',f:3000,d:.015,peak:.12});if(R()<.4)tone(out,t+.04,{f:1800+R()*400,f2:2200,d:.05,peak:.015})}
 // a crowd in a closed room: separate synthetic voices (pitch + two vowel formants) talking in phrases, never intelligible
 // a short burst of speech-like sound, scheduled up front (shouts, a mutter, a faint cry)
-function speak(out,t,{f0=120,dur=1,lvl=.2,rate=.15,vowel,fall=false}={}){
- t=Math.max(t,ctx.currentTime);const o=ctx.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(f0,t);
- const f1=F('bandpass',500,5),f2=F('bandpass',1500,7),g2=G(.55),vg=G(0);o.connect(f1).connect(vg);o.connect(f2).connect(g2).connect(vg);vg.connect(out);
+function speak(out,t,{dur=1,lvl=.2,rate=.15,vowel}={}){
+ t=Math.max(t,ctx.currentTime);const o=ctx.createBufferSource();o.buffer=noiseBuf;o.loop=true;
+ const f1=F('bandpass',500,6),f2=F('bandpass',1500,8),g2=G(.6),vg=G(0);o.connect(f1).connect(vg);o.connect(f2).connect(g2).connect(vg);vg.connect(out);
  const n=Math.max(1,Math.round(dur/rate));
  for(let i=0;i<n;i++){const s=t+i*rate,v=vowel||[300+R()*500,900+R()*1400];
   f1.frequency.setTargetAtTime(v[0],s,.02);f2.frequency.setTargetAtTime(v[1],s,.02);
-  o.frequency.setTargetAtTime(f0*(fall?1.25-.55*i/n:.9+R()*.35),s,.04);
-  vg.gain.setTargetAtTime(lvl*(.6+R()*.5),s,.02);vg.gain.setTargetAtTime(0,s+rate*.6,.03)}
- o.start(t);o.stop(t+dur+.4)}
+  vg.gain.setTargetAtTime(lvl*3.2*(.6+R()*.5),s,.02);vg.gain.setTargetAtTime(0,s+rate*.6,.03)}
+ o.start(t,R()*3);o.stop(t+dur+.4)}
 function stepCobble(out,t,k){tone(out,t,{f:160,f2:90,d:.05,peak:.35});burst(out,t,{type:'highpass',f:2200,d:.025,peak:.25});burst(out,t+.015,{f:4000,q:2,d:.01,peak:.08});if(k)cloth(out,t-.06,.5)}
 function stepStair(out,t){cloth(out,t-.08,.6);tone(out,t,{f:110,f2:65,d:.09,peak:.35});burst(out,t,{f:700,q:2,d:.04,peak:.18});if(R()<.3)creak(out,t+.03,{dur:.25,rates:[35,50],filters:[[300,7,3]],peak:.2})}
 function impact(out,t,k=1){tone(out,t,{f:80,f2:40,d:.25,peak:.9*k});burst(out,t,{type:'lowpass',f:500,d:.1,peak:.7*k});tone(out,t,{f:160,f2:90,d:.06,peak:.4*k})}
 function crowdFar(out,n,lpf,gain){const bus=G(gain),lp=F('lowpass',lpf);bus.connect(lp).connect(out);const st=[];for(let v=0;v<n;v++)st.push(talker(bus,R()<.4?180+R()*60:95+R()*45,R()*1.6-.8,.6+R()*.4));return()=>st.forEach(s=>s())}
 function talker(out,f0,pan,dist){
- const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=f0;o.start();
+ const o=N();
  const f1=F('bandpass',500,5),f2=F('bandpass',1500,7),g2=G(.55),vg=G(0),lp=F('lowpass',3600-dist*2200);
  const p=ctx.createStereoPanner?ctx.createStereoPanner():G(1);if(p.pan)p.pan.value=pan;
  o.connect(f1).connect(vg);o.connect(f2).connect(g2).connect(vg);vg.connect(lp).connect(p).connect(out);
- let talking=R()<.5,until=0,laugh=0;const lvl=(.12+R()*.1)*(1-dist*.55);
+ let talking=R()<.5,until=0,laugh=0;const lvl=(.3+R()*.2)*(1-dist*.55);
  const st=every(t=>{
   if(t>until){talking=!talking;until=t+(talking?1.2+R()*3.2:.5+R()*2.2)}
   if(!talking)return;
   const lgh=laugh>0||R()<.006;if(lgh&&!laugh)laugh=5;if(laugh)laugh--;
   const v=lgh?[750,1250]:[300+R()*500,900+R()*1400],end=until-t<.3;
   f1.frequency.setTargetAtTime(v[0],t,.02);f2.frequency.setTargetAtTime(v[1],t,.02);
-  o.frequency.setTargetAtTime(f0*(lgh?1.5+laugh*.06:end?.85:.92+R()*.3),t,.05);
   vg.gain.setTargetAtTime(lvl*(lgh?1.6:.6+R()*.5),t,.025);vg.gain.setTargetAtTime(0,t+.09+R()*.08,.035);
   if(R()<.3)burst(out,t,{type:'highpass',f:3500,d:.02,peak:.012*(1-dist*.5)}); // consonants
  },140,250);
@@ -366,6 +426,9 @@ function crowd(out,muffled){
  if(!muffled)stops.push(every(t=>{const f=2400+R()*900;tone(out,t,{f,d:.35,peak:.03});tone(out,t,{f:f*1.51,d:.2,peak:.015})},2500,8000)); // glasses
  return()=>{rumble.stop();stops.forEach(s=>s())};
 }
+// timpani: a tuned membrane (two partials, falling slightly in pitch) and the felt mallet
+function timp(out,t,f=73,peak=.5){t=Math.max(t,ctx.currentTime);tone(out,t,{f:f*1.02,f2:f,a:.004,d:1.6,peak});tone(out,t,{f:f*1.5,f2:f*1.49,a:.004,d:.9,peak:peak*.35});tone(out,t,{f:f*1.99,a:.003,d:.5,peak:peak*.15});burst(out,t,{type:'lowpass',f:400,a:.002,d:.06,peak:peak*.5})}
+function roll(out,t,dur,f,p0,p1){for(let x=0;x<dur;x+=.065)timp(out,t+x,f,p0+(p1-p0)*x/dur)}
 function lfo(rate,depth,target){const o=O('sine',rate),g=G(depth);o.connect(g).connect(target);return o}
 function every(fn,min,max){let alive=true;(function loop(){if(!alive)return;fn(ctx.currentTime+.02);setTimeout(loop,min+Math.random()*(max-min))})();return()=>alive=false}
 
@@ -394,12 +457,8 @@ const MAKE={
   return()=>{n.stop();l.stop();far();st()}},
  walkcity(out){let k=0;return every(t=>stepCobble(out,t,k=1-k),520,560)},
  heart(out){let alive=true;(function loop(){if(!alive)return;const lv=lvNow.heart??1,t=ctx.currentTime+.02;
-  tone(out,t,{f:62,f2:38,d:.13,peak:.9});burst(out,t,{type:'lowpass',f:120,d:.08,peak:.4});tone(out,t+.27-lv*.05,{f:56,f2:36,d:.12,peak:.6});
+  tone(out,t,{f:62,f2:38,d:.13,peak:.9});burst(out,t,{type:'lowpass',f:120,d:.08,peak:.4});tone(out,t+.27-lv*.05,{f:56,f2:36,d:.12,peak:.6});beat(t,30);beat(t+.27-lv*.05,18);
   setTimeout(loop,1000/(.75+lv*.75))})();return()=>alive=false},
- dread(out){const lp=F('lowpass',180,3),g=G(.5);lp.connect(g).connect(out);const a=O('sawtooth',36.71),b=O('sawtooth',38.89);a.connect(lp);b.connect(lp);
-  const sub=O('sine',36.71),sg=G(.3);sub.connect(sg).connect(out);const l1=lfo(.04,80,lp.frequency);
-  const h1=O('sine',1174.66),h2=O('sine',1244.51),hg=G(.012);h1.connect(hg);h2.connect(hg);hg.connect(out);const l2=lfo(.15,.008,hg.gain);
-  return()=>[a,b,sub,l1,h1,h2,l2].forEach(x=>x.stop())},
  yard(out){const far=crowdFar(out,4,1600,.7);const st=every(t=>{for(let i=0;i<3;i++)burst(out,t+i*.07,{type:'highpass',f:3000,d:.05,peak:.08})},4000,10000);return()=>{far();st()}},
  stairtone(out){const n=N(),g=G(.15);n.connect(F('lowpass',90)).connect(g).connect(out);
   const st=every(t=>tone(out,t,{f:1500,f2:900,d:.04,peak:.03}),3000,7000);return()=>{n.stop();st()}},
@@ -412,19 +471,10 @@ const MAKE={
   const fly=ctx.createOscillator();fly.type='sawtooth';fly.frequency.value=190;const fg=G(0),bp=F('bandpass',400,1);fly.connect(bp).connect(fg).connect(out);fly.start();
   const l=lfo(7,12,fly.frequency);const st=every(t=>fg.gain.setTargetAtTime(R()<.5?.05+R()*.05:0,t,.15),1500,4000);
   return()=>{n.stop();fly.stop();l.stop();st()}},
- ring(out){const a=O('sine',6200),b=O('sine',7130),g=G(.02),g2=G(.012);a.connect(g).connect(out);b.connect(g2).connect(out);return()=>{a.stop();b.stop()}},
- walk(out){let k=0;const st=every(t=>{stepRoad(out,t,k=1-k)},540,600);return st},
- tense(out){const lp=F('lowpass',260,2),g=G(.35);lp.connect(g).connect(out);
-  const a=O('sawtooth',55),b=O('sawtooth',55.4);a.connect(lp);b.connect(lp);const l1=lfo(.05,120,lp.frequency);
-  const c=O('sine',58.27),cg=G(.1);c.connect(cg).connect(out);
-  const h=O('triangle',466.16),hg=G(.035),trem=G(.02);h.connect(hg).connect(out);const l2=lfo(5.5,.02,hg.gain);
-  const st=every(t=>{tone(out,t,{f:75,f2:40,d:.18,peak:.55});tone(out,t+.24,{f:70,f2:40,d:.16,peak:.35})},1050,1050);
-  return()=>{[a,b,c,h,l1,l2].forEach(x=>x.stop());st()}},
- calm(out){const lp=F('lowpass',1400),g=G(.9);lp.connect(g).connect(out);
-  const os=[130.81,196,261.63,329.63].map(f=>{const o=O('triangle',f),og=G(.05);o.connect(og).connect(lp);return o});
-  const l=lfo(.08,.25,g.gain);const notes=[523.25,587.33,659.25,783.99,880];
-  const st=every(t=>{const f=notes[Math.floor(Math.random()*notes.length)];tone(out,t,{f,a:.01,d:2.6,peak:.08});tone(out,t,{f:f*2,a:.01,d:1.2,peak:.02})},2200,4800);
-  return()=>{os.forEach(o=>o.stop());l.stop();st()}}
+ ring(out){const n=N(),g=G(.03);n.connect(F('highpass',5000)).connect(g).connect(out);return()=>n.stop()},
+ water(out){const n=N(),g=G(.2),lp=F('lowpass',500);n.connect(lp).connect(g).connect(out);const l=lfo(.3,.12,g.gain),l2=lfo(.13,150,lp.frequency);
+  const st=every(t=>{tone(out,t,{f:300+R()*200,f2:700+R()*400,a:.003,d:.05,peak:.03})},700,2200);return()=>{n.stop();l.stop();l2.stop();st()}},
+ walk(out){let k=0;const st=every(t=>{stepRoad(out,t,k=1-k)},540,600);return st}
 };
 const PLAY={
  thunder(out){const t=ctx.currentTime;burst(out,t,{type:'highpass',f:1400,a:.002,d:.3,peak:.35});burst(out,t,{f:380,q:.7,a:.01,d:.7,peak:.6});burst(out,t,{type:'lowpass',f:260,q:.5,a:.5,d:3.8,peak:1});burst(out,t+.1,{type:'lowpass',f:900,a:.05,d:1.1,peak:.45});burst(out,t+1.3,{type:'lowpass',f:180,a:.3,d:2.8,peak:.7})},
@@ -469,13 +519,7 @@ const PLAY={
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.9,t+1.2);g.gain.linearRampToValueAtTime(0,t+3.3);n.stop(t+3.4);
   const w=ctx.createOscillator(),wg=G(0);w.frequency.setValueAtTime(900,t);w.frequency.linearRampToValueAtTime(1250,t+1.3);w.frequency.linearRampToValueAtTime(800,t+3);
   wg.gain.setValueAtTime(0,t);wg.gain.linearRampToValueAtTime(.02,t+1.2);wg.gain.linearRampToValueAtTime(0,t+3);w.connect(wg).connect(out);w.start(t);w.stop(t+3.1)},
- swell(out){const t=ctx.currentTime,end=t+3.2,n=N(),bp=F('bandpass',200,2),g=G(0);n.connect(bp).connect(g).connect(out); // rises, then cuts to silence
-  bp.frequency.setValueAtTime(200,t);bp.frequency.exponentialRampToValueAtTime(3500,end);
-  g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.5,end);g.gain.setValueAtTime(0,end+.02);n.stop(end+.05);
-  const lp=F('lowpass',200,4),og=G(0);lp.connect(og).connect(out);lp.frequency.setValueAtTime(150,t);lp.frequency.exponentialRampToValueAtTime(2500,end);
-  og.gain.setValueAtTime(.001,t);og.gain.exponentialRampToValueAtTime(.35,end);og.gain.setValueAtTime(0,end+.02);
-  [55,58.27,82.41].forEach(f=>{const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=f;o.connect(lp);o.start(t);o.stop(end+.05)});
-  tone(out,end,{f:60,f2:35,d:.5,peak:.5})},
+ swell(out){const t=ctx.currentTime;roll(out,t,3.1,65,.02,.22);timp(out,t+3.15,49,.8)},
  curlew(out){const t=ctx.currentTime;tone(out,t,{f:1700,f2:2500,a:.15,d:.6,peak:.1});[0,.18,.34,.48].forEach((o,i)=>tone(out,t+.9+o,{f:2200+i*120,f2:2600+i*150,a:.03,d:.14,peak:.08}))},
  coat(out){const t=ctx.currentTime;cloth(out,t,2.2);cloth(out,t+.18,1.6);burst(out,t+.3,{type:'lowpass',f:400,d:.1,peak:.3})},
  brush(out){const t=ctx.currentTime;[0,.5,1].forEach(o=>burst(out,t+o+R()*.1,{f:2800+R()*800,q:.5,a:.08,d:.3,peak:.12}))},
@@ -510,7 +554,7 @@ const PLAY={
  mutter(out){const t=ctx.currentTime;speak(out,t,{f0:105,dur:.9,lvl:.3,rate:.18});const q=G(.45);q.connect(out);PLAY.bell(q,1.5)},
  latch(out){const t=ctx.currentTime;burst(out,t,{f:2200,q:3,a:.02,d:.25,peak:.25});tone(out,t+.28,{f:900,f2:600,d:.04,peak:.3});burst(out,t+.28,{type:'highpass',f:3000,d:.02,peak:.4});tone(out,t+.6,{f:3100,d:.1,peak:.06})},
  crack(out){const t=ctx.currentTime;creak(out,t,{dur:.5,rates:[50,70,45],filters:[[1300,12,4],[700,8,2]],peak:.35})},
- sting(out){const t=ctx.currentTime+.3,lp=F('lowpass',4000);lp.connect(out);[1174.66,1244.51,1661.22].forEach(f=>tone(lp,t,{f,type:'sawtooth',a:.02,d:1.6,peak:.04}));tone(out,t,{f:55,f2:35,d:1,peak:.4})},
+ sting(out){const t=ctx.currentTime+.3;timp(out,t,55,.9);timp(out,t+.02,82,.3)},
  doorpull(out){const t=ctx.currentTime;creak(out,t,{dur:.7,rates:[40,65,50],filters:[[1350,12,4],[700,8,2]],peak:.45});[.2,.4,.6].forEach(o=>burst(out,t+o,{f:1200,q:.8,d:.12,peak:.18}))},
  scuffle(out){const t=ctx.currentTime;cloth(out,t,1.5);for(let i=0;i<4;i++)burst(out,t+i*.15+R()*.05,{f:900+R()*700,q:.8,a:.03,d:.15,peak:.2})},
  advance(out){const t=ctx.currentTime;stepWood(out,t,0);stepWood(out,t+.45,1);creak(out,t+.5,{dur:.4,rates:[30,45],filters:[[320,7,4]],peak:.35})},
@@ -521,13 +565,11 @@ const PLAY={
  hand(out){cloth(out,ctx.currentTime,.9)},
  string(out){const t=ctx.currentTime;PLAY.shuffle(out);for(let i=0;i<16;i++){burst(out,t+.6+i*.2+R()*.05,{type:'highpass',f:3500,d:.008,peak:.12});if(R()<.4)burst(out,t+.65+i*.2,{type:'highpass',f:2500,a:.01,d:.05,peak:.1})}},
  unbutton(out){const t=ctx.currentTime;[0,.35,.7].forEach(o=>{tone(out,t+o,{f:1800,d:.02,peak:.06});burst(out,t+o,{type:'highpass',f:3000,d:.01,peak:.1})});cloth(out,t+.9,1.2);burst(out,t+1.1,{f:600,q:1,a:.05,d:.3,peak:.15})},
- giddy(out){const t=ctx.currentTime,o=ctx.createOscillator(),g=G(0);o.frequency.setValueAtTime(3000,t);o.frequency.linearRampToValueAtTime(5200,t+2.5);
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.05,t+1.5);g.gain.linearRampToValueAtTime(0,t+2.6);o.connect(g).connect(out);o.start(t);o.stop(t+2.7);
-  burst(out,t,{type:'lowpass',f:200,a:1.2,d:1.2,peak:.3})},
+ giddy(out){const t=ctx.currentTime;roll(out,t,2.4,49,.02,.12);burst(out,t,{type:'lowpass',f:200,a:1.2,d:1.2,peak:.3})},
  blow(out){const t=ctx.currentTime,n=N(),bp=F('bandpass',500,1),g=G(0);n.connect(bp).connect(g).connect(out); // the swing, then one dull impact
   bp.frequency.setValueAtTime(500,t);bp.frequency.exponentialRampToValueAtTime(1500,t+.36);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.5,t+.3);g.gain.linearRampToValueAtTime(0,t+.38);n.stop(t+.4);
   impact(out,t+.38,1)},
- fall(out){const t=ctx.currentTime;speak(out,t,{f0:260,dur:.35,lvl:.07,rate:.35,vowel:[750,1200],fall:true});cloth(out,t+.4,2);tone(out,t+.65,{f:70,f2:40,d:.3,peak:.6});burst(out,t+.65,{type:'lowpass',f:300,d:.15,peak:.45})},
+ fall(out){const t=ctx.currentTime;burst(out,t,{f:900,q:.8,a:.03,d:.3,peak:.12});cloth(out,t+.4,2);tone(out,t+.65,{f:70,f2:40,d:.3,peak:.6});burst(out,t+.65,{type:'lowpass',f:300,d:.15,peak:.45})},
  blows(out){const t=ctx.currentTime;impact(out,t,.6);impact(out,t+.9,.55)},
  bodyback(out){const t=ctx.currentTime;cloth(out,t,1.2);tone(out,t+.15,{f:65,f2:38,d:.3,peak:.45})},
  stepback(out){const t=ctx.currentTime;stepWood(out,t,1);stepWood(out,t+.35,0)},
@@ -535,25 +577,127 @@ const PLAY={
  keys(out){const t=ctx.currentTime;for(let i=0;i<14;i++)tone(out,t+R()*.6,{f:2800+R()*3200,d:.05+R()*.1,peak:.05+R()*.07});tone(out,t+.9,{f:4100,d:.12,peak:.07})},
  runsteps(out){const t=ctx.currentTime;for(let i=0;i<4;i++)stepWood(out,t+i*.28,i%2);creak(out,t+.6,{dur:.35,rates:[30,45],filters:[[300,7,4]],peak:.3})},
  keyslock(out){const t=ctx.currentTime;[0,.5,1.1].forEach(o=>burst(out,t+o,{f:3000,q:3,a:.05,d:.2,peak:.15}));for(let i=0;i<6;i++)tone(out,t+R()*1.5,{f:3000+R()*3000,d:.06,peak:.05});tone(out,t+1.5,{f:800,f2:600,d:.04,peak:.2})},
- shudder(out){const t=ctx.currentTime;tone(out,t,{f:45,a:.5,d:2,peak:.4});[1661.22,1760].forEach(f=>tone(out,t,{f,a:.4,d:1.6,peak:.015}))},
+ shudder(out){const t=ctx.currentTime;roll(out,t,1.8,45,.15,.02)},
+ knock(out){const t=ctx.currentTime;[0,.22,.44].forEach((o,i)=>{tone(out,t+o,{f:140,f2:90,d:.08,peak:.6});burst(out,t+o,{f:900,q:2,d:.05,peak:.5});burst(out,t+o,{type:'highpass',f:2500,d:.015,peak:.15})})},
+ shut(out){const t=ctx.currentTime;tone(out,t,{f:70,f2:40,d:.35,peak:.8});burst(out,t,{type:'lowpass',f:400,d:.2,peak:.6});burst(out,t+.1,{f:3000,q:6,d:.02,peak:.35})},
+ carriage(out){PLAY.waggon(out)},
+ shot(out){const t=ctx.currentTime;burst(out,t,{type:'lowpass',f:3000,a:.001,d:.25,peak:1});tone(out,t,{f:90,f2:35,d:.4,peak:.9});burst(out,t+.02,{type:'highpass',f:1500,a:.001,d:.06,peak:.6})},
+ plunge(out){const t=ctx.currentTime;burst(out,t,{type:'lowpass',f:1800,a:.01,d:.6,peak:.9});tone(out,t,{f:60,f2:35,d:.3,peak:.6});liquid(out,t+.2,3);liquid(out,t+.6,2);burst(out,t+.3,{f:700,q:1,a:.2,d:1.2,peak:.25})},
+ stairsteps(out){const t=ctx.currentTime;for(let i=0;i<6;i++)stepStair(out,t+i*.38)},
+ steps(out){const t=ctx.currentTime;for(let i=0;i<4;i++)stepWood(out,t+.1+i*.5,i%2)},
+ thump(out){const t=ctx.currentTime;impact(out,t,1);for(let i=0;i<4;i++)tone(out,t+.02+R()*.05,{f:2400+R()*1500,d:.08,peak:.04})},
+ glass(out){const t=ctx.currentTime;tone(out,t,{f:2600+R()*300,d:.5,peak:.08});tone(out,t,{f:4100,d:.25,peak:.03});burst(out,t,{f:1800,q:3,d:.02,peak:.2})},
+ coins(out){const t=ctx.currentTime;for(let i=0;i<5;i++){const s=t+i*.09+R()*.05;tone(out,s,{f:3500+R()*2500,d:.15,peak:.05});burst(out,s,{type:'highpass',f:4000,d:.01,peak:.1})}},
  owl(out){const t=ctx.currentTime;tone(out,t,{f:410,f2:360,a:.08,d:.5,peak:.35});tone(out,t+1,{f:415,f2:375,a:.05,d:.22,peak:.3});tone(out,t+1.35,{f:415,f2:350,a:.05,d:.55,peak:.3})}
 };
 
 for(const id in cues){const b=id.replace(/\d+$/,'');if(MAKE[b])MAKE[id]??=MAKE[b];if(PLAY[b])PLAY[id]??=PLAY[b]}
-window.soundLab={PLAY,use(c){ctx=c;noiseBuf=c.createBuffer(1,c.sampleRate*4,c.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}};
+window.soundLab={PLAY,MAKE,use(c){ctx=c;noiseBuf=c.createBuffer(1,c.sampleRate*4,c.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}};
+const EMO=[
+ ['dread','Dread','Something terrible is about to happen and nothing can stop it.','Which song do you link to a night you were truly afraid, or waited for bad news?'],
+ ['agitato','Anxiety','Racing thoughts, guilt, the fear of being found out.','Which song do you link to a time you could not sit still with worry?'],
+ ['brood','Loneliness','Alone in a crowded city, turning one thought over and over.','Which song did you play when you felt most alone?'],
+ ['sorrow','Grief','Loss, poverty, a death in the family.','Which song reminds you of someone you lost?'],
+ ['tender','Tenderness','Compassion, one person caring for another.','Which song do you link to someone who looked after you?'],
+ ['storm','Rage and chaos','Fever, violence, everything falling apart.','Which song do you link to a moment you were furious or overwhelmed?'],
+ ['hope','Hope','A new life beginning after suffering.','Which song do you link to the time things finally got better?'],
+ ['nocturne','Calm','Shelter, warmth, being safe indoors (the Harrowmere story).','Which song makes you feel safe at home?']];
+const idb=new Promise((ok,no)=>{try{const r=indexedDB.open('soundreader',1);r.onupgradeneeded=()=>r.result.createObjectStore('tracks');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});
+const dbGet=k=>idb.then(db=>new Promise(ok=>{const q=db.transaction('tracks').objectStore('tracks').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})).catch(()=>null);
+const dbPut=(k,v)=>idb.then(db=>new Promise(ok=>{const t=db.transaction('tracks','readwrite'),st=t.objectStore('tracks');v==null?st.delete(k):st.put(v,k);t.oncomplete=ok;t.onerror=ok}));
+const mineNames={};await Promise.all(EMO.map(async([k])=>{const r=await dbGet(k);if(r?.blob)mineNames[k]=r.name}));
+const store=(()=>{try{return localStorage}catch(e){return {}}})();
+const toSec=v=>{const m=String(v).trim().match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/);return m?(+(m[1]||0))*60+ +m[2]:0};
+const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+let preview;
+async function drawSlots(){
+ const el=document.getElementById('slots');el.innerHTML='';
+ for(const [k,name,what,q] of EMO){const r=await dbGet(k);const d=document.createElement('div');d.className='slot';
+  d.innerHTML=`<b>${name}</b><div class="q">${what} ${q}</div><div class="row2"><label class="w">Song <input type="file" accept="audio/*,.mp3,.m4a,.wav,.aac"></label><label class="w">Start <input type="text" inputmode="decimal" value="${fmt(r?.start||0)}" aria-label="Start time"></label><button type="button" class="pv">Listen</button><button type="button" class="rm">Remove</button><span class="nm">${r?.blob?'Chosen: '+r.name.replace(/</g,'&lt;'):'Not chosen: the classical piece plays.'}</span></div>`;
+  const [file,start]=d.querySelectorAll('input'),nm=d.querySelector('.nm');
+  file.onchange=async()=>{const f=file.files[0];if(!f)return;await dbPut(k,{blob:f,name:f.name,start:toSec(start.value)});mineNames[k]=f.name;delete bufs[k];delete offs[k];nm.textContent='Chosen: '+f.name};
+  start.onchange=async()=>{const x=await dbGet(k);if(x){x.start=toSec(start.value);await dbPut(k,x);delete bufs[k];delete offs[k]}start.value=fmt(toSec(start.value))};
+  d.querySelector('.pv').onclick=async e=>{const x=await dbGet(k);if(preview){preview.pause();preview=null;e.target.textContent='Listen';return}if(!x?.blob)return;preview=new Audio(URL.createObjectURL(x.blob));preview.currentTime=x.start||0;preview.play();e.target.textContent='Stop';setTimeout(()=>{preview?.pause();preview=null;e.target.textContent='Listen'},20000)};
+  d.querySelector('.rm').onclick=async()=>{await dbPut(k,null);delete mineNames[k];delete bufs[k];delete offs[k];nm.textContent='Not chosen: the classical piece plays.'};
+  el.append(d)}
+ document.getElementById('softVox').checked=store.softVox==='1';
+}
+document.getElementById('softVox').onchange=e=>{store.softVox=e.target.checked?'1':'0';for(const k in mineNames)delete bufs[k]};
+const openMine=()=>{drawSlots();document.getElementById('mine').showModal()};
+document.getElementById('mineBtn').onclick=openMine;
+document.getElementById('goMine').onclick=openMine;
+document.getElementById('mine').addEventListener('close',()=>{preview?.pause();preview=null});
+const PIECES={
+ brood:{f:'music/brood.mp3',c:'Schubert, Piano Sonata in A minor, D. 784, I. Allegro giusto. Musopen Kickstarter recording, Public Domain Mark (Internet Archive).'},
+ agitato:{f:'music/agitato.mp3',c:'Mendelssohn, String Quartet No. 6 in F minor, Op. 80, I. Allegro vivace assai. Musopen Kickstarter recording, Public Domain Mark (Internet Archive).'},
+ sorrow:{f:'music/sorrow.mp3',c:'Tchaikovsky, Symphony No. 6 “Pathétique”, IV. Finale: Adagio lamentoso. Musopen Kickstarter recording, Public Domain Mark (Internet Archive).'},
+ tender:{f:'music/tender.mp3',c:'Borodin, String Quartet No. 2, III. Nocturne. Musopen Kickstarter recording, Public Domain Mark (Internet Archive).'},
+ dread:{f:'music/dread.mp3',c:'Tchaikovsky, Symphony No. 6 “Pathétique”, I. Adagio, Allegro non troppo. Musopen Kickstarter recording, Public Domain Mark (Internet Archive).'},
+ storm:{f:'music/storm.mp3',c:'Beethoven, Coriolan Overture, Op. 62. Musopen Kickstarter recording, Public Domain Mark (Internet Archive).'},
+ hope:{f:'music/tender.mp3',c:'Borodin, String Quartet No. 2, III. Nocturne. Musopen Kickstarter recording, Public Domain Mark (Internet Archive).'},
+ nocturne:{f:'music/nocturne.mp3',c:'Chopin, Nocturne in F minor, Op. 55 No. 1. Luke Faulkner for Musopen, CC0 (Wikimedia Commons).'}};
+const bufs={},offs={};
+function loadPiece(k){return bufs[k]??=(async()=>{
+ const mine=await dbGet(k);let a=null,start=0,own=false;
+ if(mine?.blob){try{a=await mine.blob.arrayBuffer();start=mine.start||0;own=true}catch(e){a=null}}
+ if(!a){const r=await fetch(PIECES[k].f);if(!r.ok)throw new Error(r.status);a=await r.arrayBuffer()}
+ const b=await new Promise((ok,no)=>ctx.decodeAudioData(a,ok,no));
+ let ss=0,n=0;for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i+=97){ss+=d[i]*d[i];n++}}
+ const rms=Math.sqrt(ss/Math.max(n,1))||.06; // every song is matched to the loudness of the classical loops
+ return {b,gain:Math.min(4,.06/rms),start:Math.min(start,Math.max(0,b.duration-5)),own}})()}
+// softening the singing: lead vocals sit in the centre of a stereo mix, so keep the sides and the bass
+function voxChain(src,out,own){if(!own||store.softVox!=='1'||src.buffer.numberOfChannels<2){src.connect(out);return}
+ const sp=ctx.createChannelSplitter(2),side=G(1),mid=G(.5),bass=F('lowpass',170),inv=G(-1),mg=ctx.createChannelMerger(2),L=G(.8),R=G(-.8);
+ src.connect(sp);sp.connect(L,0);sp.connect(R,1);L.connect(side);R.connect(side);sp.connect(mid,0);sp.connect(mid,1);mid.connect(bass);
+ side.connect(mg,0,0);side.connect(inv).connect(mg,0,1);bass.connect(mg,0,0);bass.connect(mg,0,1);mg.connect(out)}
+function piece(k){return out=>{let src,alive=true,t0=0,P;const g=G(1);g.connect(out);
+ loadPiece(k).then(x=>{P=x;if(!alive)return;g.gain.value=P.gain;src=ctx.createBufferSource();src.buffer=P.b;src.loop=true;src.loopStart=P.start;src.loopEnd=P.b.duration;
+  const off=offs[k]??P.start;t0=ctx.currentTime-off;voxChain(src,g,P.own);src.start(ctx.currentTime,off)})
+ .catch(()=>{delete bufs[k];if(!piece.warned){piece.warned=1;msg('The music did not load. Put the music folder next to this page.')}});
+ return()=>{alive=false;if(src){let p=ctx.currentTime-t0;const L=P.b.duration-P.start;if(p>=P.b.duration)p=P.start+(p-P.start)%L;offs[k]=p;try{src.stop()}catch(e){}}setTimeout(()=>g.disconnect(),100)}}}
+const musicLabel=id=>{const k=SOUNDS[id].piece;return mineNames[k]?'Your song: '+mineNames[k].replace(/\.[a-z0-9]+$/i,''):SOUNDS[id].label};
+for(const id in SOUNDS)if(SOUNDS[id].piece)MAKE[id]=piece(SOUNDS[id].piece);
+for(const id in cues){const b=id.replace(/\d+$/,'');if(MAKE[b])MAKE[id]=MAKE[b]}
+{const used=new Set(Object.keys(cues).map(id=>SOUNDS[id]?.piece).filter(Boolean));
+ document.getElementById('credits').innerHTML=used.size?'Music: '+[...new Set([...used].map(k=>PIECES[k].c))].join(' '):'';}
+const F0=[0,0,-1.6];
+const POS={door:F0,crack:F0,doorpull:F0,latch:F0,lockskirt:[.3,0,-1.4],bell:[.5,.3,-1.8],mutter:[0,0,-.6],keyslock:[.6,-.2,-1],
+ knock:[-1.4,0,-1.8],shut:[0,0,2],doorclose:[.5,0,2.5],
+ stairsteps:[[.8,-3.5,1.5],[-.3,0,-1.2]],steps:[[-2.2,0,-1],[1.8,0,-1.2]],runsteps:[[0,0,-.6],[1.5,0,-2.5]],advance:[0,-.4,-.8],enter:[[0,0,-1.2],[.4,0,-.4]],shuffle:[[.6,0,-1],[1.6,0,-2]],floor:[[-1.5,-.5,-1.5],[.5,-.5,-.8]],
+ carriage:[[-7,0,-4],[7,0,-3]],waggon:[[-5,1,-3],[5,1,-2]],hooves:[[-8,0,-6],[6,0,2]],shouts:[5,1,-7],
+ strike:[-5,4,-7],shopclock:[-2.5,.5,-3],owl:[6,3,-8],thunder:[-2,7,-6],gust:[[-6,1,0],[6,1,0]],
+ gasp:[.5,0,-1],string:[.6,-.2,-1.1],paper:[.5,-.3,-.9],fall:[.4,-.6,-1],blows:[.3,-.8,-.9],bodyback:[.4,-1,-1.1],
+ chair:[-.9,-.5,-.8],glass:[.3,-.5,-.6],coins:[.2,-.6,-.5],thump:[.3,-.5,-.6],cupdown:[[1.5,0,-2],[.5,-.4,-.8]],slam:[0,-.4,-.7],
+ plunge:[3,-3,-6],shot:[-5,0,-7],splash:[1,-1.5,-1.5],heather:[-1,-1,.5],
+ walk:[0,-1.6,.2],walkcity:[0,-1.6,.2],walkfast:[0,-1.6,.2],climb:[0,-1.4,.3],painters:[2,-3,1]};
+let spatial=store.spatial!=='0';
+function place(id,g,S){const p=POS[id.replace(/\d+$/,'')];if(!spatial||!p||!ctx.createPanner)return g;
+ const pn=ctx.createPanner();pn.panningModel='HRTF';pn.distanceModel='inverse';pn.refDistance=1.5;pn.rolloffFactor=.5;
+ const moving=Array.isArray(p[0]),a=moving?p[0]:p,t=ctx.currentTime;
+ if(pn.positionX){[pn.positionX,pn.positionY,pn.positionZ].forEach((q,i)=>{q.setValueAtTime(a[i],t);if(moving)q.linearRampToValueAtTime(p[1][i],t+S.dur*.85)})}
+ else pn.setPosition(...a);
+ g.connect(pn);return pn}
+// the reader feels the pulse: a short haptic tick (Android vibrates; iPhone Safari 18+ ticks through a hidden switch control)
+let pulseOn=store.pulse==='1';
+const hapt=(()=>{const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');l.append(i);l.setAttribute('aria-hidden','true');l.style.cssText='position:fixed;left:-200px;top:0;opacity:0';document.body.append(l);
+ return ms=>{try{if(navigator.vibrate)navigator.vibrate(ms||22);else l.click()}catch(e){}}})();
+const beat=(at,ms)=>{if(pulseOn)setTimeout(()=>hapt(ms),Math.max(0,(at-ctx.currentTime)*1000))};
 const SPACE={moor:.3,room:.55,street:.2,arch:.55,stairs:.5,flat:.3},lvNow={};
 const level=id=>{let v=1;for(const [at,x] of cues[id].levels)if(at<=pos)v=x;return v};
-function startLayer(id){const S=SOUNDS[id],g=G(0),t=ctx.currentTime,lv=level(id);lvNow[id]=lv;g.connect(S.nobed?master:bed);if(S.wet)g.connect(G(S.wet)).connect(verbIn);
- const stop=MAKE[id](g);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(S.vol*lv,t+S.fade);layers[id]={g,stop,leaving:false,lv}}
+function startLayer(id){const S=SOUNDS[id],g=G(0),t=ctx.currentTime,lv=level(id);lvNow[id]=lv;if(S.wet)g.connect(G(S.wet)).connect(verbIn);
+ const stop=MAKE[id](g);place(id,g,S).connect(S.nobed?master:bed);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(S.vol*lv,t+S.fade);layers[id]={g,stop,leaving:false,lv}}
 function setLevel(id,lv){const L=layers[id],t=ctx.currentTime;L.lv=lv;lvNow[id]=lv;L.g.gain.cancelScheduledValues(t);L.g.gain.setValueAtTime(L.g.gain.value,t);L.g.gain.linearRampToValueAtTime(SOUNDS[id].vol*lv,t+1.8)}
 function duck([to,at,hold]){const t=ctx.currentTime+at,g=bed.gain;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(to,t+.08);g.setValueAtTime(to,t+hold);g.linearRampToValueAtTime(1,t+hold+1.6)}
 function endLayer(id){const L=layers[id],S=SOUNDS[id],t=ctx.currentTime;L.leaving=true;
  L.g.gain.cancelScheduledValues(t);L.g.gain.setValueAtTime(L.g.gain.value,t);const fo=S.fadeOut??S.fade;L.g.gain.linearRampToValueAtTime(0,t+fo);
  setTimeout(()=>{L.stop();L.g.disconnect();if(layers[id]===L)delete layers[id]},fo*1000+200)}
-function playShot(id){const S=SOUNDS[id],g=G(S.vol);g.connect(master);g.connect(G(S.wet??1)).connect(verbIn);if(S.duck)duck(S.duck);PLAY[id](g);recent.push({id,until:performance.now()+S.dur*1000});setTimeout(()=>g.disconnect(),S.dur*1000+500)}
+function playShot(id){const S=SOUNDS[id],g=G(S.vol);place(id,g,S).connect(master);g.connect(G(S.wet??1)).connect(verbIn);if(S.duck){duck(S.duck);if(S.duck[0]<.3)beat(ctx.currentTime+S.duck[1],60)}PLAY[id](g);recent.push({id,until:performance.now()+S.dur*1000});setTimeout(()=>g.disconnect(),S.dur*1000+500)}
 
 function engine(){
  if(!master)return;
+ {let f=20000;for(const [id,L] of Object.entries(layers)){if(L.leaving)continue;const b=id.replace(/\d+$/,'');
+   if(b==='ring')f=Math.min(f,450);else if(b==='heart')f=Math.min(f,(lvNow[id]??1)>1.05?800:2200);else if(b==='pant')f=Math.min(f,2600)}
+  if(f!==povF){povF=f;povLP.frequency.setTargetAtTime(f,ctx.currentTime,f<20000?.6:1.2)}}
  let sc=scenes[0]?.[1]??'moor';for(const [at,n] of scenes)if(at<=pos)sc=n;
  if(sc!==scene){scene=sc;const t=ctx.currentTime;for(const [n,g] of Object.entries(sends)){g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(n===sc?SPACE[n]:0,t+1.2)}}
  for(const [id,c] of Object.entries(cues)){
@@ -569,7 +713,7 @@ function dock(){
  const now=performance.now();for(let i=recent.length;i--;)if(recent[i].until<now)recent.splice(i,1);
  const kinds={ambience:'var(--amb)',music:'var(--mus)',effect:'var(--sfx)'};
  const rows=[...Object.entries(layers).filter(([,L])=>!L.leaving).map(([id,L])=>[id,Math.min(1,L.g.gain.value/SOUNDS[id].vol/1.5)]),...recent.map(r=>[r.id,1])];
- $('playing').innerHTML=rows.length?rows.map(([id,v])=>`<span class="chip"><i style="background:${kinds[SOUNDS[id].kind]}"></i>${SOUNDS[id].label}<span class="bar"><u style="width:${Math.round(v*100)}%"></u></span></span>`).join(''):'<span id="hint">Quiet here. Tap any sentence to jump.</span>';
+ $('playing').innerHTML=rows.length?rows.map(([id,v])=>`<span class="chip"><i style="background:${kinds[SOUNDS[id].kind]}"></i>${SOUNDS[id].piece?musicLabel(id):SOUNDS[id].label}<span class="bar"><u style="width:${Math.round(v*100)}%"></u></span></span>`).join(''):'<span id="hint">Quiet here. Tap any sentence to jump.</span>';
 }
 
 /* ---------- Position ---------- */
@@ -603,6 +747,10 @@ $('wpm').oninput=e=>{wpm=+e.target.value;$('wpmV').textContent=wpm};
 $('tagsBtn').onclick=()=>{const on=book.classList.toggle('tags');$('tagsBtn').classList.toggle('on',on);$('tagsBtn').textContent=on?'Hide cues':'Show cues'};
 $('vol').oninput=e=>{if(master&&!muted)master.gain.value=+e.target.value};
 let muted=false;
+const tog=(el,on)=>{el.classList.toggle('on',on);el.setAttribute('aria-pressed',on)};
+tog($('spatialBtn'),spatial);tog($('pulseBtn'),pulseOn);
+$('spatialBtn').onclick=()=>{spatial=!spatial;store.spatial=spatial?'1':'0';tog($('spatialBtn'),spatial);msg(spatial?'3D sound on. Use headphones: sounds come from around you and move.':'3D sound off.')};
+$('pulseBtn').onclick=()=>{pulseOn=!pulseOn;store.pulse=pulseOn?'1':'0';tog($('pulseBtn'),pulseOn);if(pulseOn){hapt(40);msg('Pulse on: you feel his heartbeat and the hardest blows in your hand. On iPhone this needs iOS 18 and the system haptics switched on.')}};
 $('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'Sound off':'Sound on';if(master)master.gain.value=muted?0:+$('vol').value};
 $('go').onclick=async()=>{try{initAudio();await ctx.resume()}catch(e){msg('Sound could not start in this browser.')}$('start').remove();setPos(pos,true);last=performance.now()};
 
@@ -686,10 +834,10 @@ function track(){
 $('camState').onclick=()=>{model=null;if(eyesOn)calibrate().then(()=>{})};
 
 /* keep place across a page refresh */
-const hot=window.claude?.hot;hot?.snapshot(()=>({pos,wpm,story:storyId}));
-const boot=d=>{if(d?.pos&&(d.story??'harrowmere')===storyId)pos=Math.min(d.pos,sentences.length-1);if(d?.wpm){wpm=d.wpm;$('wpm').value=wpm;$('wpmV').textContent=wpm}els[pos].classList.add('cur');requestAnimationFrame(frame)};
+const hot=window.claude?.hot;hot?.snapshot(()=>({pos,wpm,story:storyKey}));
+const boot=d=>{if(d?.pos&&(d.story??'harrowmere')===storyKey)pos=Math.min(d.pos,sentences.length-1);if(d?.wpm){wpm=d.wpm;$('wpm').value=wpm;$('wpmV').textContent=wpm}els[pos].classList.add('cur');requestAnimationFrame(frame)};
 hot?.ready?hot.ready(boot):boot(hot?.data??{});
-}
+})();
 </script>
 </body>
 </html>
