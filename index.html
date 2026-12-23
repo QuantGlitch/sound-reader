@@ -66,6 +66,7 @@ dialog#mine{max-width:560px;width:calc(100% - 24px);max-height:88vh;border:1px s
 dialog#mine::backdrop{background:rgb(0 0 0 / .45)}
 #mine h2{font:400 28px/1.1 Literata,serif;margin:0 0 10px}#mine p{color:var(--mute);margin:0 0 12px}
 .slot{border-top:1px solid var(--line);padding:14px 0}.slot b{display:block}.slot .q{color:var(--mute);font-size:14px;margin:2px 0 8px}
+.slot .sug{font-size:14px;margin:0 0 10px;line-height:1.6}.slot .sug a{color:var(--acc)}
 .slot .row2{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.slot input[type=text]{width:74px;min-height:44px;border-radius:22px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 12px;font-size:16px}
 .slot .nm{font-size:14px;flex-basis:100%}.chk{display:flex;gap:10px;align-items:center;margin:14px 0}.chk input{width:22px;height:22px}
 #mine .tip{font-size:14px}#mineDone{width:100%}
@@ -74,7 +75,7 @@ dialog#mine::backdrop{background:rgb(0 0 0 / .45)}
 </style>
 </head>
 <body>
-<header><div><b>Soundtrack reader</b> <span>· prototype 8</span></div><div class="hr"><select id="story" aria-label="Story"><option value="harrowmere">The last coach to Harrowmere</option><option value="crime">Crime and Punishment: the pawnbroker</option><option value="book">Crime and Punishment: the whole novel</option></select><button id="mineBtn">Your music</button><button id="mute">Sound on</button></div></header>
+<header><div><b>Soundtrack reader</b> <span>· prototype 9</span></div><div class="hr"><select id="story" aria-label="Story"><option value="harrowmere">The last coach to Harrowmere</option><option value="crime">Crime and Punishment: the pawnbroker</option><option value="book">Crime and Punishment: the whole novel</option></select><button id="mineBtn">Your music</button><button id="mute">Sound on</button></div></header>
 
 <main>
  <nav id="chnav" hidden><button id="prevCh" aria-label="Previous chapter">‹</button><select id="chapter" aria-label="Chapter"></select><button id="nextCh" aria-label="Next chapter">›</button></nav>
@@ -115,6 +116,7 @@ dialog#mine::backdrop{background:rgb(0 0 0 / .45)}
 <dialog id="mine"><form method="dialog">
  <h2>Your music</h2>
  <p>A song you already know brings back the moment you heard it, and the feeling with it. For each feeling below, pick a song you connect to a real moment when you felt that way. The reader plays it wherever the story asks for that feeling, in place of the classical piece. Your songs stay on this phone and are never uploaded.</p>
+ <p class="tip">Your own memories work best: a song from your life will move you more than a famous one. Under each feeling are songs many people connect with it; tap one to listen in Apple Music. To use a song here it must be a music file you can see in the Files app (an MP3 or M4A you own). Songs from Apple Music or Spotify are copy-protected and a web page cannot read them.</p>
  <p class="tip">Singing competes with the words you are reading. Set the start time to an instrumental passage, or turn on “Soften singing”.</p>
  <div id="slots"></div>
  <label class="chk"><input type="checkbox" id="softVox"> Soften singing in my songs (works on most studio stereo recordings)</label>
@@ -457,7 +459,7 @@ const MAKE={
   return()=>{n.stop();l.stop();far();st()}},
  walkcity(out){let k=0;return every(t=>stepCobble(out,t,k=1-k),520,560)},
  heart(out){let alive=true;(function loop(){if(!alive)return;const lv=lvNow.heart??1,t=ctx.currentTime+.02;
-  tone(out,t,{f:62,f2:38,d:.13,peak:.9});burst(out,t,{type:'lowpass',f:120,d:.08,peak:.4});tone(out,t+.27-lv*.05,{f:56,f2:36,d:.12,peak:.6});beat(t,30);beat(t+.27-lv*.05,18);
+  tone(out,t,{f:62,f2:38,d:.13,peak:.9});burst(out,t,{type:'lowpass',f:120,d:.08,peak:.4});tone(out,t+.27-lv*.05,{f:56,f2:36,d:.12,peak:.6});beat(t,Math.min(1,.55+lv*.3));beat(t+.27-lv*.05,Math.min(1,.3+lv*.2));
   setTimeout(loop,1000/(.75+lv*.75))})();return()=>alive=false},
  yard(out){const far=crowdFar(out,4,1600,.7);const st=every(t=>{for(let i=0;i<3;i++)burst(out,t+i*.07,{type:'highpass',f:3000,d:.05,peak:.08})},4000,10000);return()=>{far();st()}},
  stairtone(out){const n=N(),g=G(.15);n.connect(F('lowpass',90)).connect(g).connect(out);
@@ -602,6 +604,7 @@ const EMO=[
  ['storm','Rage and chaos','Fever, violence, everything falling apart.','Which song do you link to a moment you were furious or overwhelmed?'],
  ['hope','Hope','A new life beginning after suffering.','Which song do you link to the time things finally got better?'],
  ['nocturne','Calm','Shelter, warmth, being safe indoors (the Harrowmere story).','Which song makes you feel safe at home?']];
+const SUGGEST={"dread": ["Clint Mansell, “Lux Aeterna” (Requiem for a Dream)", "Jóhann Jóhannsson, “The Beast” (Sicario)", "Hildur Guðnadóttir, “Bathroom Dance” (Joker)"], "agitato": ["Hans Zimmer, “Supermarine” (Dunkirk)", "Trent Reznor & Atticus Ross, “In Motion” (The Social Network)", "Radiohead, “Climbing Up the Walls”"], "brood": ["Vangelis, “Tears in Rain” (Blade Runner)", "Gary Jules, “Mad World”", "Simon & Garfunkel, “The Sound of Silence”"], "sorrow": ["Samuel Barber, “Adagio for Strings”", "Max Richter, “On the Nature of Daylight”", "Johnny Cash, “Hurt”"], "tender": ["Yann Tiersen, “Comptine d’un autre été” (Amélie)", "Ludovico Einaudi, “Nuvole Bianche”", "Erik Satie, “Gymnopédie No. 1”"], "storm": ["Carl Orff, “O Fortuna” (Carmina Burana)", "Verdi, “Dies irae” (Requiem)", "Hans Zimmer, “Why So Serious?” (The Dark Knight)"], "hope": ["Thomas Newman, “End Title” (The Shawshank Redemption)", "Hans Zimmer, “Time” (Inception)", "Coldplay, “Fix You”"], "nocturne": ["Debussy, “Clair de lune”", "Brian Eno, “An Ending (Ascent)”", "Marconi Union, “Weightless”"]};
 const idb=new Promise((ok,no)=>{try{const r=indexedDB.open('soundreader',1);r.onupgradeneeded=()=>r.result.createObjectStore('tracks');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});
 const dbGet=k=>idb.then(db=>new Promise(ok=>{const q=db.transaction('tracks').objectStore('tracks').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})).catch(()=>null);
 const dbPut=(k,v)=>idb.then(db=>new Promise(ok=>{const t=db.transaction('tracks','readwrite'),st=t.objectStore('tracks');v==null?st.delete(k):st.put(v,k);t.oncomplete=ok;t.onerror=ok}));
@@ -613,7 +616,7 @@ let preview;
 async function drawSlots(){
  const el=document.getElementById('slots');el.innerHTML='';
  for(const [k,name,what,q] of EMO){const r=await dbGet(k);const d=document.createElement('div');d.className='slot';
-  d.innerHTML=`<b>${name}</b><div class="q">${what} ${q}</div><div class="row2"><label class="w">Song <input type="file" accept="audio/*,.mp3,.m4a,.wav,.aac"></label><label class="w">Start <input type="text" inputmode="decimal" value="${fmt(r?.start||0)}" aria-label="Start time"></label><button type="button" class="pv">Listen</button><button type="button" class="rm">Remove</button><span class="nm">${r?.blob?'Chosen: '+r.name.replace(/</g,'&lt;'):'Not chosen: the classical piece plays.'}</span></div>`;
+  d.innerHTML=`<b>${name}</b><div class="q">${what} ${q}</div><div class="sug">Often chosen for this: ${SUGGEST[k].map(x=>`<a href="https://music.apple.com/search?term=${encodeURIComponent(x.replace(/[“”()]/g,''))}" target="_blank" rel="noopener">${x}</a>`).join(' · ')}</div><div class="row2"><label class="w">Song <input type="file" accept="audio/*,.mp3,.m4a,.wav,.aac"></label><label class="w">Start <input type="text" inputmode="decimal" value="${fmt(r?.start||0)}" aria-label="Start time"></label><button type="button" class="pv">Listen</button><button type="button" class="rm">Remove</button><span class="nm">${r?.blob?'Chosen: '+r.name.replace(/</g,'&lt;'):'Not chosen: the classical piece plays.'}</span></div>`;
   const [file,start]=d.querySelectorAll('input'),nm=d.querySelector('.nm');
   file.onchange=async()=>{const f=file.files[0];if(!f)return;await dbPut(k,{blob:f,name:f.name,start:toSec(start.value)});mineNames[k]=f.name;delete bufs[k];delete offs[k];nm.textContent='Chosen: '+f.name};
   start.onchange=async()=>{const x=await dbGet(k);if(x){x.start=toSec(start.value);await dbPut(k,x);delete bufs[k];delete offs[k]}start.value=fmt(toSec(start.value))};
@@ -677,11 +680,18 @@ function place(id,g,S){const p=POS[id.replace(/\d+$/,'')];if(!spatial||!p||!ctx.
  if(pn.positionX){[pn.positionX,pn.positionY,pn.positionZ].forEach((q,i)=>{q.setValueAtTime(a[i],t);if(moving)q.linearRampToValueAtTime(p[1][i],t+S.dur*.85)})}
  else pn.setPosition(...a);
  g.connect(pn);return pn}
-// the reader feels the pulse: a short haptic tick (Android vibrates; iPhone Safari 18+ ticks through a hidden switch control)
-let pulseOn=store.pulse==='1';
-const hapt=(()=>{const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');l.append(i);l.setAttribute('aria-hidden','true');l.style.cssText='position:fixed;left:-200px;top:0;opacity:0';document.body.append(l);
- return ms=>{try{if(navigator.vibrate)navigator.vibrate(ms||22);else l.click()}catch(e){}}})();
-const beat=(at,ms)=>{if(pulseOn)setTimeout(()=>hapt(ms),Math.max(0,(at-ctx.currentTime)*1000))};
+// the reader feels the pulse. In the iPhone app the page talks to Core Haptics; Android browsers vibrate.
+// iPhone Safari only allows a haptic at the instant of a real touch, so a heartbeat cannot be felt there.
+const NATIVE=window.webkit?.messageHandlers?.haptic;
+const canPulse=!!(NATIVE||navigator.vibrate);
+let pulseOn=!!(canPulse&&store.pulse!=='0'&&(NATIVE||store.pulse==='1'));
+function feel(kind,strength=.7,dur=.3){if(!pulseOn)return;try{
+ if(NATIVE)NATIVE.postMessage({kind,strength,dur});
+ else navigator.vibrate(kind==='rumble'?[Math.round(dur*1000)]:kind==='knock'?[30,190,30,190,30]:kind==='hit'?[90]:[Math.round(15+strength*25)])}catch(e){}}
+const beat=(at,strength)=>{if(pulseOn)setTimeout(()=>feel('heart',strength),Math.max(0,(at-ctx.currentTime)*1000))};
+const FEEL={knock:['knock',.8],door:['tap',.4],shut:['hit',.7],doorclose:['hit',.7],slam:['hit',1],blow:['hit',1],sting:['hit',.8],shot:['hit',1],thump:['hit',.7],
+ fall:['hit',.6],bodyback:['hit',.5],axedown:['tap',.5],plunge:['hit',.6],swell:['rumble',.5,3],giddy:['rumble',.3,2],shudder:['rumble',.4,1.6],
+ thunder:['rumble',.9,2.5],carriage:['rumble',.35,4],waggon:['rumble',.5,5],hooves:['rumble',.4,4],strike:['tap',.3],bell:['tap',.3],latch:['tap',.4],crack:['tap',.3]};
 const SPACE={moor:.3,room:.55,street:.2,arch:.55,stairs:.5,flat:.3},lvNow={};
 const level=id=>{let v=1;for(const [at,x] of cues[id].levels)if(at<=pos)v=x;return v};
 function startLayer(id){const S=SOUNDS[id],g=G(0),t=ctx.currentTime,lv=level(id);lvNow[id]=lv;if(S.wet)g.connect(G(S.wet)).connect(verbIn);
@@ -691,7 +701,7 @@ function duck([to,at,hold]){const t=ctx.currentTime+at,g=bed.gain;g.cancelSchedu
 function endLayer(id){const L=layers[id],S=SOUNDS[id],t=ctx.currentTime;L.leaving=true;
  L.g.gain.cancelScheduledValues(t);L.g.gain.setValueAtTime(L.g.gain.value,t);const fo=S.fadeOut??S.fade;L.g.gain.linearRampToValueAtTime(0,t+fo);
  setTimeout(()=>{L.stop();L.g.disconnect();if(layers[id]===L)delete layers[id]},fo*1000+200)}
-function playShot(id){const S=SOUNDS[id],g=G(S.vol);place(id,g,S).connect(master);g.connect(G(S.wet??1)).connect(verbIn);if(S.duck){duck(S.duck);if(S.duck[0]<.3)beat(ctx.currentTime+S.duck[1],60)}PLAY[id](g);recent.push({id,until:performance.now()+S.dur*1000});setTimeout(()=>g.disconnect(),S.dur*1000+500)}
+function playShot(id){const S=SOUNDS[id],g=G(S.vol);place(id,g,S).connect(master);g.connect(G(S.wet??1)).connect(verbIn);if(S.duck)duck(S.duck);{const f=FEEL[id.replace(/\d+$/,'')];if(f)setTimeout(()=>feel(...f),((S.duck?.[1])||0)*1000)}PLAY[id](g);recent.push({id,until:performance.now()+S.dur*1000});setTimeout(()=>g.disconnect(),S.dur*1000+500)}
 
 function engine(){
  if(!master)return;
@@ -750,7 +760,9 @@ let muted=false;
 const tog=(el,on)=>{el.classList.toggle('on',on);el.setAttribute('aria-pressed',on)};
 tog($('spatialBtn'),spatial);tog($('pulseBtn'),pulseOn);
 $('spatialBtn').onclick=()=>{spatial=!spatial;store.spatial=spatial?'1':'0';tog($('spatialBtn'),spatial);msg(spatial?'3D sound on. Use headphones: sounds come from around you and move.':'3D sound off.')};
-$('pulseBtn').onclick=()=>{pulseOn=!pulseOn;store.pulse=pulseOn?'1':'0';tog($('pulseBtn'),pulseOn);if(pulseOn){hapt(40);msg('Pulse on: you feel his heartbeat and the hardest blows in your hand. On iPhone this needs iOS 18 and the system haptics switched on.')}};
+$('pulseBtn').onclick=()=>{
+ if(!canPulse){msg('An iPhone web page can only vibrate at the moment you touch the screen, so it cannot follow a heartbeat. The pulse works in the Soundtrack Reader iPhone app, which hosts this same page.');return}
+ pulseOn=!pulseOn;store.pulse=pulseOn?'1':'0';tog($('pulseBtn'),pulseOn);if(pulseOn){feel('hit',.8);msg('Pulse on: you feel his heartbeat, knocks, blows and passing carriages in your hand.')}};
 $('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'Sound off':'Sound on';if(master)master.gain.value=muted?0:+$('vol').value};
 $('go').onclick=async()=>{try{initAudio();await ctx.resume()}catch(e){msg('Sound could not start in this browser.')}$('start').remove();setPos(pos,true);last=performance.now()};
 
